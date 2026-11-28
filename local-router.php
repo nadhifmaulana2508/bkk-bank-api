@@ -17,13 +17,13 @@ if (preg_match('#^/admin/(overview|registry|audit|recap|rbac|users)$#', $path, $
     return true;
 }
 
-if (preg_match('#^/admin/docs/(global|simpeg|nora|simontok|monbis|dummy)$#', $path, $m)) {
+if (preg_match('#^/admin/docs/(global|simpeg|nora|simontok|monbis)$#', $path, $m)) {
     $_GET['group'] = $m[1];
     require __DIR__ . '/docs/index.php';
     return true;
 }
 
-if (preg_match('#^/admin/docs/openapi/(global|simpeg|nora|simontok|monbis|dummy)$#', $path, $m)) {
+if (preg_match('#^/admin/docs/openapi/(global|simpeg|nora|simontok|monbis)$#', $path, $m)) {
     $_GET['group'] = $m[1];
     require __DIR__ . '/docs/openapi.php';
     return true;
@@ -65,13 +65,13 @@ if (preg_match('#^/admin/api/applications(?:/(update|rotate))?$#', $path, $m)) {
     return true;
 }
 
-if (preg_match('#^/docs/(global|simpeg|nora|simontok|monbis|dummy)$#', $path, $m)) {
+if (preg_match('#^/docs/(global|simpeg|nora|simontok|monbis)$#', $path, $m)) {
     $_GET['group'] = $m[1];
     require __DIR__ . '/docs/index.php';
     return true;
 }
 
-if (preg_match('#^/docs/openapi/(global|simpeg|nora|simontok|monbis|dummy)$#', $path, $m)) {
+if (preg_match('#^/docs/openapi/(global|simpeg|nora|simontok|monbis)$#', $path, $m)) {
     $_GET['group'] = $m[1];
     require __DIR__ . '/docs/openapi.php';
     return true;
@@ -82,5 +82,7 @@ if (is_file($file)) {
     return false;
 }
 
+$_SERVER['SCRIPT_FILENAME'] = __DIR__ . '/index.php';
+$_SERVER['SCRIPT_NAME'] = '/index.php';
 require __DIR__ . '/index.php';
 return true;

@@ -23,6 +23,7 @@
     "/api/auth/login": {
       "post": {
         "summary": "Login menggunakan id_peg + password",
+        "description": "type=prod memeriksa password akun pegawai. type=dev memakai SSO_DEV_PASSWORD dan hanya diterima pada APP_ENV=local dari localhost atau APP_ENV=development. Production menolak type=dev. Login dev wajib memakai App dan X-App-Token aplikasi aktif serta akun berstatus login dan jabatan aktif.",
         "tags": ["Auth"],
         "security": [
           {
@@ -47,6 +48,13 @@
                     "type": "string",
                     "minLength": 6,
                     "example": "<PASSWORD_PEGAWAI>"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": ["prod", "dev"],
+                    "default": "prod",
+                    "example": "prod",
+                    "description": "Atur dari SSO_LOGIN_TYPE di .env aplikasi pemanggil. Jika tidak dikirim, dianggap prod."
                   }
                 }
               }
@@ -72,160 +80,16 @@
             "description": "ID pegawai atau password salah"
           },
           "400": {
-            "description": "ID pegawai dan password wajib valid, password minimal 6 karakter"
+            "description": "ID/password tidak valid atau type bukan dev/prod"
           },
           "403": {
-            "description": "Aplikasi belum terdaftar atau token aplikasi tidak valid"
-          }
-        }
-      }
-    },
-    "/api/auth/login-dummy": {
-      "post": {
-        "summary": "Login dummy untuk pengujian local/development",
-        "description": "Tersedia pada APP_ENV=local dari localhost atau APP_ENV=development dengan SSO_DUMMY_AUTH_ENABLED=true, SSO_DUMMY_PASSWORD, dan SSO_DUMMY_ALLOWED_IPS berisi IP penguji. Production selalu menolak endpoint ini. Gunakan akun pegawai dengan status login dan jabatan aktif; password akun tb_apk tidak diubah. Wajib memakai App dan X-App-Token aplikasi aktif yang terdaftar.",
-        "tags": ["Dummy"],
-        "security": [
-          {
-            "appTokenAuth": [],
-            "appCode": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["id_peg", "password"],
-                "properties": {
-                  "id_peg": {
-                    "type": "string",
-                    "maxLength": 12,
-                    "example": "102-119"
-                  },
-                  "password": {
-                    "type": "string",
-                    "example": "<SSO_DUMMY_PASSWORD>"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Login dummy berhasil",
-            "content": {
-              "application/json": {
-                "example": {
-                  "status": 200,
-                  "message": "Login berhasil",
-                  "data": {
-                    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "ID pegawai atau password dummy tidak valid"
-          },
-          "401": {
-            "description": "Kredensial dummy salah atau akun tidak memenuhi syarat"
-          },
-          "403": {
-            "description": "App dan X-App-Token tidak valid atau tidak aktif"
+            "description": "App token tidak valid atau akun pegawai nonaktif/non job"
           },
           "404": {
-            "description": "Endpoint dinonaktifkan, bukan environment yang diizinkan, atau IP tidak di-allowlist"
+            "description": "type=dev tidak tersedia pada environment ini"
           },
           "503": {
-            "description": "Password dummy belum dikonfigurasi di environment development"
-          }
-        }
-      }
-    },
-    "/api/auth/auth-dummy": {
-      "get": {
-        "summary": "Ambil profil dari token dummy (Bearer)",
-        "description": "Mengembalikan profil dan jabatan aktif untuk token login-dummy. Hanya aktif di local dari localhost atau di development dengan IP allowlist; production menolak endpoint ini.",
-        "tags": ["Dummy"],
-        "security": [
-          {
-            "appTokenAuth": [],
-            "appCode": [],
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Data pegawai",
-            "content": {
-              "application/json": {
-                "example": {
-                  "status": 200,
-                  "message": "OK",
-                  "data": {
-                    "employee_id": "102-119",
-                    "full_name": "Nama Pegawai",
-                    "branch_name": "Kantor Cabang",
-                    "job_position": "Staff"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token dummy tidak valid atau kedaluwarsa"
-          },
-          "403": {
-            "description": "Token tidak sesuai aplikasi atau akun tidak aktif"
-          },
-          "404": {
-            "description": "Endpoint dinonaktifkan, bukan environment yang diizinkan, atau IP tidak di-allowlist"
-          }
-        }
-      },
-      "post": {
-        "summary": "Ambil profil dari token dummy (Body JSON)",
-        "description": "Alternatif POST mengirim token pada body JSON, mengikuti format POST /api/auth/whoami. Hanya aktif di local dari localhost atau di development dengan IP allowlist; production menolak endpoint ini.",
-        "tags": ["Dummy"],
-        "security": [
-          {
-            "appTokenAuth": [],
-            "appCode": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["token"],
-                "properties": {
-                  "token": {
-                    "type": "string",
-                    "description": "JWT yang didapat dari /api/auth/login-dummy"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Data pegawai"
-          },
-          "401": {
-            "description": "Token dummy tidak valid atau kedaluwarsa"
-          },
-          "403": {
-            "description": "Token tidak sesuai aplikasi atau akun tidak aktif"
-          },
-          "404": {
-            "description": "Endpoint dinonaktifkan, bukan environment yang diizinkan, atau IP tidak di-allowlist"
+            "description": "SSO_DEV_PASSWORD belum dikonfigurasi pada server"
           }
         }
       }
@@ -298,6 +162,7 @@
     "/api/auth/whoami": {
       "get": {
         "summary": "Ambil data user dari token (Bearer)",
+        "description": "Gunakan Bearer JWT hasil /api/auth/login, baik login type=dev maupun type=prod.",
         "tags": ["Auth"],
         "security": [
           {
@@ -331,6 +196,7 @@
       },
       "post": {
         "summary": "Ambil data user dari token (Body JSON)",
+        "description": "Alternatif mengirim JWT hasil /api/auth/login pada body JSON; berlaku untuk type=dev maupun type=prod.",
         "security": [
           {
             "appTokenAuth": [],
@@ -348,7 +214,8 @@
                 "properties": {
                   "token": {
                     "type": "string",
-                    "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                    "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                    "description": "JWT yang didapat dari /api/auth/login."
                   }
                 }
               }

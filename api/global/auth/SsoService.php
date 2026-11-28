@@ -20,6 +20,15 @@ final class SsoService
         $input = jsonRequestBody();
         $idPeg = $input['id_peg'] ?? null;
         $password = $input['password'] ?? null;
+        $type = $input['type'] ?? 'prod';
+
+        if (!is_string($type) || !in_array(strtolower(trim($type)), ['dev', 'prod'], true)) {
+            sendResponse(400, 'Tipe login harus dev atau prod.');
+        }
+        $type = strtolower(trim($type));
+        if ($type === 'dev') {
+            self::assertDevLoginAllowed();
+        }
 
         if (is_string($idPeg)) {
             $idPeg = trim($idPeg);
@@ -39,7 +48,9 @@ final class SsoService
         }
 
         $application = AppTokenAuthenticator::current();
-        if (AppTokenAuthenticator::isRequired()) {
+        if ($type === 'dev' && !is_array($application)) {
+            $application = AppTokenAuthenticator::application(true);
+        } elseif (AppTokenAuthenticator::isRequired()) {
             if (!is_array($application)) {
                 sendResponse(403, 'Aplikasi belum terdaftar atau token aplikasi belum valid.');
             }
@@ -62,7 +73,17 @@ final class SsoService
             sendResponse(401, 'ID pegawai atau password salah.');
         }
 
-        if (!is_string($user['pass'] ?? null) || !password_verify($password, $user['pass'])) {
+        if ($type === 'dev') {
+            $expectedPassword = sso_config_value('SSO_DEV_PASSWORD');
+            if (!is_string($expectedPassword) || strlen($expectedPassword) < 6 || strlen($expectedPassword) > 255) {
+                sendResponse(503, 'Password login dev belum dikonfigurasi dengan benar.');
+            }
+            $validPassword = hash_equals($expectedPassword, $password);
+        } else {
+            $validPassword = is_string($user['pass'] ?? null)
+                && password_verify($password, $user['pass']);
+        }
+        if (!$validPassword) {
             sendResponse(401, 'ID pegawai atau password salah.');
         }
 
@@ -70,6 +91,10 @@ final class SsoService
             $employeeName = trim((string) ($user['nama'] ?? ''));
             $subject = $employeeName !== '' ? 'Pegawai ' . $employeeName : 'Akun pegawai';
             sendResponse(403, $subject . ' berstatus nonaktif atau non job dan tidak dapat login ke aplikasi yang menggunakan SSO.');
+        }
+
+        if ($type === 'dev' && !is_array(EmployeeService::findActiveByIdPeg($idPeg))) {
+            sendResponse(403, 'Pegawai tidak memiliki jabatan aktif dan tidak dapat login.');
         }
 
         $payload = [
@@ -83,111 +108,20 @@ final class SsoService
         sendResponse(200, 'Login berhasil', ['token' => $token]);
     }
 
-    public static function loginDummy(): void
-    {
-        self::assertDummyAuthEnabled();
-        $input = jsonRequestBody();
-        $idPeg = $input['id_peg'] ?? null;
-        $password = $input['password'] ?? null;
-        if (
-            !is_string($idPeg)
-            || ($idPeg = trim($idPeg)) === ''
-            || strlen($idPeg) > 12
-            || !preg_match('/^[A-Za-z0-9._-]+$/', $idPeg)
-            || !is_string($password)
-            || strlen($password) > 255
-        ) {
-            sendResponse(400, 'ID pegawai dan password dummy wajib valid.');
-        }
-
-        $environment = strtolower(trim((string) sso_config_value('APP_ENV', '')));
-        $passwordFallback = $environment === 'local' ? 'BKKJTG123' : null;
-        $expectedPassword = sso_config_value('SSO_DUMMY_PASSWORD', $passwordFallback);
-        if (!is_string($expectedPassword) || $expectedPassword === '') {
-            sendResponse(503, 'Password dummy belum dikonfigurasi di environment development.');
-        }
-        if (!hash_equals($expectedPassword, $password)) {
-            sendResponse(401, 'ID pegawai atau password dummy salah.');
-        }
-
-        global $pdo;
-        $statement = $pdo->prepare(
-            'SELECT a.status, p.nama
-             FROM tb_apk a
-             INNER JOIN tb_pegawai p ON p.id_peg = a.id_peg
-             WHERE a.id_peg = :id_peg
-             LIMIT 1'
-        );
-        $statement->execute(['id_peg' => $idPeg]);
-        $account = $statement->fetch(PDO::FETCH_ASSOC);
-        $employee = EmployeeService::findActiveByIdPeg($idPeg);
-        if (
-            !is_array($account)
-            || SsoAuthenticator::isLoginBlockedStatus($account['status'] ?? null)
-            || !is_array($employee)
-        ) {
-            sendResponse(401, 'ID pegawai atau password dummy salah.');
-        }
-
-        $application = AppTokenAuthenticator::current();
-        if (!is_array($application)) {
-            sendResponse(401, 'App dan X-App-Token wajib diisi.');
-        }
-        $token = jwt_encode([
-            'id_peg' => $idPeg,
-            'nama' => (string) ($account['nama'] ?? ''),
-            'app' => (string) $application['app_code'],
-            'auth_mode' => 'dummy',
-            'exp' => time() + (60 * 60 * 8),
-        ], sso_secret_key());
-
-        sendResponse(200, 'Login berhasil', ['token' => $token]);
-    }
-
-    public static function authDummy(): void
-    {
-        self::assertDummyAuthEnabled();
-        $token = SsoAuthenticator::bearerToken();
-        if ($token === null && strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST') {
-            $input = jsonRequestBody();
-            $token = is_string($input['token'] ?? null) ? $input['token'] : null;
-        }
-        $decoded = $token !== null ? jwt_decode($token, sso_secret_key()) : false;
-        if (
-            !is_array($decoded)
-            || ($decoded['auth_mode'] ?? null) !== 'dummy'
-            || !is_string($decoded['id_peg'] ?? null)
-            || !preg_match('/^[A-Za-z0-9._-]{1,12}$/', $decoded['id_peg'])
-            || !is_string($decoded['app'] ?? null)
-            || !isset($decoded['exp'])
-        ) {
-            sendResponse(401, 'Token dummy tidak valid atau sudah kadaluarsa.');
-        }
-
-        $application = AppTokenAuthenticator::current();
-        if (!is_array($application) || strtolower($decoded['app']) !== strtolower((string) $application['app_code'])) {
-            sendResponse(403, 'Token pegawai tidak sesuai dengan aplikasi.');
-        }
-
-        global $pdo;
-        $statement = $pdo->prepare('SELECT status FROM tb_apk WHERE id_peg = :id_peg LIMIT 1');
-        $statement->execute(['id_peg' => $decoded['id_peg']]);
-        $status = $statement->fetchColumn();
-        if ($status === false || SsoAuthenticator::isLoginBlockedStatus($status)) {
-            sendResponse(403, 'Pegawai tidak aktif untuk menggunakan login dummy.');
-        }
-
-        $employee = EmployeeService::findActiveByIdPeg($decoded['id_peg']);
-        if (!is_array($employee)) {
-            sendResponse(403, 'Pegawai tidak memiliki jabatan aktif untuk menggunakan login dummy.');
-        }
-
-        sendResponse(200, 'OK', $employee);
-    }
-
     public static function whoami(): void
     {
-        $user = SsoAuthenticator::user();
+        $token = SsoAuthenticator::bearerToken();
+        if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST') {
+            $input = jsonRequestBody();
+            if (array_key_exists('token', $input)) {
+                if (!is_string($input['token']) || $input['token'] === '' || strlen($input['token']) > 4096) {
+                    sendResponse(401, 'Invalid token');
+                }
+                $token = $input['token'];
+            }
+        }
+
+        $user = SsoAuthenticator::user($token);
         $data = EmployeeService::findActiveByIdPeg((string)$user['id_peg']);
 
         sendResponse(200, 'OK', $data);
@@ -480,36 +414,27 @@ final class SsoService
         ]);
     }
 
-    private static function assertDummyAuthEnabled(): void
+    private static function assertDevLoginAllowed(): void
     {
         $environment = strtolower(trim((string) sso_config_value('APP_ENV', '')));
-        $enabledFallback = $environment === 'local' ? 'true' : 'false';
-        $enabled = strtolower(trim((string) sso_config_value('SSO_DUMMY_AUTH_ENABLED', $enabledFallback)));
-        $remoteAddress = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
-        if (
-            !in_array($environment, ['local', 'development'], true)
-            || !in_array($enabled, ['1', 'true', 'yes', 'on'], true)
-        ) {
-            sendResponse(404, 'Endpoint dummy hanya tersedia pada environment local/development saat diaktifkan.');
+        if (!in_array($environment, ['local', 'development'], true)) {
+            sendResponse(404, 'Login type dev hanya tersedia pada environment local/development.');
         }
 
         if ($environment === 'local') {
-            if (!in_array($remoteAddress, ['127.0.0.1', '::1'], true)) {
-                sendResponse(404, 'Endpoint dummy lokal hanya tersedia dari localhost.');
+            $remoteAddress = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+            $host = strtolower(trim((string) ($_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? '')));
+            if (preg_match('/^\[([^\]]+)\](?::\d+)?$/', $host, $matches)) {
+                $host = $matches[1];
+            } else {
+                $host = (string) preg_replace('/:\d+$/', '', $host);
             }
-            return;
-        }
-
-        $allowedIps = array_filter(array_map(
-            'trim',
-            explode(',', (string) sso_config_value('SSO_DUMMY_ALLOWED_IPS', ''))
-        ));
-        if ($allowedIps === [] || !in_array($remoteAddress, $allowedIps, true)) {
-            sendResponse(404, 'Endpoint dummy tidak tersedia dari alamat IP ini.');
-        }
-
-        if ((string) sso_config_value('SSO_DUMMY_PASSWORD', '') === '') {
-            sendResponse(503, 'Password dummy belum dikonfigurasi di environment development.');
+            if (
+                !in_array($remoteAddress, ['127.0.0.1', '::1'], true)
+                || !in_array($host, ['localhost', '127.0.0.1', '::1'], true)
+            ) {
+                sendResponse(404, 'Login type dev lokal hanya tersedia dari localhost.');
+            }
         }
     }
 }

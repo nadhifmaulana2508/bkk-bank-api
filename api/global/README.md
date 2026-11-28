@@ -9,8 +9,6 @@ sementara karena database dan UI TTD belum menjadi dependency backend.
 
 ```text
 POST /api/auth/login
-POST /api/auth/login-dummy       (local, atau development dengan IP allowlist)
-GET|POST /api/auth/auth-dummy    (local, atau development dengan IP allowlist)
 GET  /api/auth/whoami
 POST /api/auth/whoami
 POST /api/auth/change-password
@@ -23,6 +21,12 @@ POST /api/auth/reset-password
 
 Global API tidak menyimpan aturan bisnis spesifik Monbis atau Notaris. Ia
 menyediakan identitas, akses, metadata bersama, dan kemampuan teknis umum.
+
+Login memakai satu endpoint dengan `type=dev` atau `type=prod`. Atur jenis login
+di `.env` aplikasi pemanggil sebagai `SSO_LOGIN_TYPE=dev` atau `prod`, lalu kirim
+nilainya pada request. `dev` memakai `SSO_DEV_PASSWORD` dari `.env` Bank API dan
+hanya diterima di environment local/development. `prod` memvalidasi password
+akun seperti biasa. Kedua tipe memakai `/api/auth/whoami`.
 
 Path di atas sengaja tetap menggunakan kontrak `/api/...` yang sudah dipakai
 client. Perpindahan kode ke folder `api/global/` tidak mengubah URL, method,

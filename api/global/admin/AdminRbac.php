@@ -11,7 +11,7 @@ final class AdminRbac
             'registry.manage' => 'Membuat, mengubah, dan merotasi token',
             'audit.view' => 'Melihat audit hit API',
             'recap.view' => 'Melihat rekap penggunaan API',
-            'docs.global' => 'Membuka Swagger API Global, Simpeg, dan Dummy',
+            'docs.global' => 'Membuka Swagger API Global dan Simpeg',
             'docs.simontok' => 'Membuka Swagger API NORA',
             'docs.monbis' => 'Membuka Swagger API Monbis',
             'users.manage' => 'Mengelola user dan permission',

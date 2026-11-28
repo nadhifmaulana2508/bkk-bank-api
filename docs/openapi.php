@@ -23,16 +23,16 @@ $docsRoute = web_route_after($docsBaseUrl);
 $routeSegments = explode('/', $docsRoute);
 $routeGroup = ($routeSegments[0] ?? '') === 'openapi' ? strtolower(trim($routeSegments[1] ?? '')) : '';
 $groupQuery = $_GET['group'] ?? $_SESSION['docs_group'] ?? 'global';
-$group = in_array($routeGroup, ['global', 'simpeg', 'nora', 'simontok', 'monbis', 'dummy'], true)
+$group = in_array($routeGroup, ['global', 'simpeg', 'nora', 'simontok', 'monbis'], true)
     ? $routeGroup
     : (is_string($groupQuery) ? strtolower(trim($groupQuery)) : 'global');
-if (!in_array($group, ['global', 'simpeg', 'nora', 'simontok', 'monbis', 'dummy'], true)) {
+if (!in_array($group, ['global', 'simpeg', 'nora', 'simontok', 'monbis'], true)) {
     $group = 'global';
 }
 if ($group === 'simontok') {
     $group = 'nora';
 }
-$docsPermissionGroup = in_array($group, ['simpeg', 'dummy'], true) ? 'global' : $group;
+$docsPermissionGroup = $group === 'simpeg' ? 'global' : $group;
 if ($group === 'nora') {
     $docsPermissionGroup = 'simontok';
 }
@@ -52,22 +52,18 @@ $groupLabels = [
     'simpeg' => 'API Simpeg',
     'nora' => 'API NORA',
     'monbis' => 'API Monbis',
-    'dummy' => 'API Dummy',
 ];
-$activeAppCode = in_array($group, ['global', 'dummy'], true) ? 'monbis' : $group;
+$activeAppCode = $group === 'global' ? 'monbis' : $group;
 $spec['info']['title'] = ($groupLabels[$group] ?? 'API Global') . ' BKK';
 $spec['info']['description'] = $group === 'global'
     ? 'Dokumentasi endpoint bersama untuk autentikasi, profil, dan reset password.'
-    : ($group === 'dummy'
-        ? 'Dokumentasi endpoint login dan profil dummy untuk pengujian local/development.'
-        : ($group === 'nora'
-            ? 'Dokumentasi endpoint NORA untuk pencarian rekening, detail kredit, agunan, dan master cabang.'
-            : 'Dokumentasi endpoint SIMPEG untuk data pegawai dan AO.'));
+    : ($group === 'nora'
+        ? 'Dokumentasi endpoint NORA untuk pencarian rekening, detail kredit, agunan, dan master cabang.'
+        : 'Dokumentasi endpoint SIMPEG untuk data pegawai dan AO.');
 
 $groupTag = match ($group) {
     'simpeg' => 'SIMPEG',
     'nora' => 'NORA',
-    'dummy' => 'DUMMY',
     default => null,
 };
 foreach (array_keys($spec['paths']) as $path) {
@@ -93,7 +89,6 @@ foreach (array_keys($spec['paths']) as $path) {
         in_array('SIMPEG', $operationTags, true)
         || in_array('SIMONTOK', $operationTags, true)
         || in_array('NORA', $operationTags, true)
-        || in_array('DUMMY', $operationTags, true)
     );
     $keepPath = $group === 'global'
         ? !$isDedicatedDocsPath

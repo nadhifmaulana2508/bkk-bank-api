@@ -13,16 +13,16 @@ $adminBaseUrl = $adminBaseUrl ?? (rtrim(dirname($docsBaseUrl), '/') . '/admin');
 $docsRoute = web_route_after($docsBaseUrl);
 $routeGroup = strtolower(trim(explode('/', $docsRoute, 2)[0] ?? ''));
 $groupQuery = $_GET['group'] ?? $_SESSION['docs_group'] ?? 'global';
-$group = in_array($routeGroup, ['global', 'simpeg', 'nora', 'simontok', 'monbis', 'dummy'], true)
+$group = in_array($routeGroup, ['global', 'simpeg', 'nora', 'simontok', 'monbis'], true)
     ? $routeGroup
     : (is_string($groupQuery) ? strtolower(trim($groupQuery)) : 'global');
-if (!in_array($group, ['global', 'simpeg', 'nora', 'simontok', 'monbis', 'dummy'], true)) {
+if (!in_array($group, ['global', 'simpeg', 'nora', 'simontok', 'monbis'], true)) {
     $group = 'global';
 }
 if ($group === 'simontok') {
     $group = 'nora';
 }
-$docsPermissionGroup = in_array($group, ['simpeg', 'dummy'], true) ? 'global' : ($group === 'nora' ? 'simontok' : $group);
+$docsPermissionGroup = $group === 'simpeg' ? 'global' : ($group === 'nora' ? 'simontok' : $group);
 
 if (!AdminSession::isAuthenticated()) {
     header('Location: ' . $adminBaseUrl . '/registry');
@@ -52,13 +52,9 @@ $groupMeta = [
         'label' => 'API Monbis',
         'description' => 'Belum ada endpoint khusus MONBIS yang didaftarkan pada Control Plane.',
     ],
-    'dummy' => [
-        'label' => 'API Dummy',
-        'description' => 'Endpoint login dan profil dummy untuk pengujian jabatan di local/development.',
-    ],
 ][$group];
-$hasDocs = in_array($group, ['global', 'simpeg', 'nora', 'dummy'], true);
-$docsDefaultApp = in_array($group, ['global', 'dummy'], true) ? 'monbis' : $group;
+$hasDocs = in_array($group, ['global', 'simpeg', 'nora'], true);
+$docsDefaultApp = $group === 'global' ? 'monbis' : $group;
 $docsNavIcon = static fn(string $name): string => match ($name) {
     'overview' => '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>',
     'applications' => '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="6" rx="1"/><rect x="4" y="14" width="16" height="6" rx="1"/></svg>',
@@ -70,7 +66,6 @@ $docsNavIcon = static fn(string $name): string => match ($name) {
     'simpeg' => '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>',
     'nora' => '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>',
     'monbis' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12M2 20h20M9 10v2M15 10v2M9 15v2M15 15v2"/></svg>',
-    'dummy' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5.5 9.2A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.8L14 9V3M8 15h8"/></svg>',
     default => '',
 };
 
@@ -121,7 +116,6 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
             <?php if (AdminSession::hasPermission('docs.global')): ?><a class="<?= $group === 'simpeg' ? 'is-current' : '' ?>" aria-label="Simpeg" title="Simpeg" href="<?= htmlspecialchars($docsBaseUrl . '/simpeg', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'simpeg' ? 'aria-current="page"' : '' ?>><span class="docs-nav-icon" aria-hidden="true"><?= $docsNavIcon('simpeg') ?></span><span class="docs-nav-label">Simpeg</span></a><?php endif; ?>
             <?php if (AdminSession::hasPermission('docs.simontok')): ?><a class="<?= $group === 'nora' ? 'is-current' : '' ?>" aria-label="NORA" title="NORA" href="<?= htmlspecialchars($docsBaseUrl . '/nora', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'nora' ? 'aria-current="page"' : '' ?>><span class="docs-nav-icon" aria-hidden="true"><?= $docsNavIcon('nora') ?></span><span class="docs-nav-label">NORA</span></a><?php endif; ?>
             <?php if (AdminSession::hasPermission('docs.monbis')): ?><a class="<?= $group === 'monbis' ? 'is-current' : '' ?>" aria-label="Monbis" title="Monbis" href="<?= htmlspecialchars($docsBaseUrl . '/monbis', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'monbis' ? 'aria-current="page"' : '' ?>><span class="docs-nav-icon" aria-hidden="true"><?= $docsNavIcon('monbis') ?></span><span class="docs-nav-label">Monbis</span></a><?php endif; ?>
-            <?php if (AdminSession::hasPermission('docs.global')): ?><a class="<?= $group === 'dummy' ? 'is-current' : '' ?>" aria-label="Dummy" title="Dummy" href="<?= htmlspecialchars($docsBaseUrl . '/dummy', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'dummy' ? 'aria-current="page"' : '' ?>><span class="docs-nav-icon" aria-hidden="true"><?= $docsNavIcon('dummy') ?></span><span class="docs-nav-label">Dummy</span></a><?php endif; ?>
         </div>
     </nav>
 </aside>
@@ -170,13 +164,12 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
                 <?php if (AdminSession::hasPermission('docs.global')): ?><a class="<?= $group === 'simpeg' ? 'is-active' : '' ?>" href="<?= htmlspecialchars($docsBaseUrl . '/simpeg', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'simpeg' ? 'aria-current="page"' : '' ?>>Simpeg</a><?php endif; ?>
                 <?php if (AdminSession::hasPermission('docs.simontok')): ?><a class="<?= $group === 'nora' ? 'is-active' : '' ?>" href="<?= htmlspecialchars($docsBaseUrl . '/nora', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'nora' ? 'aria-current="page"' : '' ?>>NORA</a><?php endif; ?>
                 <?php if (AdminSession::hasPermission('docs.monbis')): ?><a class="<?= $group === 'monbis' ? 'is-active' : '' ?>" href="<?= htmlspecialchars($docsBaseUrl . '/monbis', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'monbis' ? 'aria-current="page"' : '' ?>>Monbis</a><?php endif; ?>
-                <?php if (AdminSession::hasPermission('docs.global')): ?><a class="<?= $group === 'dummy' ? 'is-active' : '' ?>" href="<?= htmlspecialchars($docsBaseUrl . '/dummy', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'dummy' ? 'aria-current="page"' : '' ?>>Dummy</a><?php endif; ?>
             </nav>
         </div>
-        <?php if (in_array($group, ['global', 'dummy'], true)): ?><div class="docs-target-card">
+        <?php if ($group === 'global'): ?><div class="docs-target-card">
             <span class="docs-card-label">Target aplikasi</span>
-            <strong><?= htmlspecialchars($group === 'global' ? 'Pilih saat testing' : 'Aplikasi terdaftar', ENT_QUOTES, 'UTF-8') ?></strong>
-            <small><?= $group === 'global' ? 'Header <code>App</code> mengikuti aplikasi yang dipilih.' : 'Gunakan App dan X-App-Token aplikasi aktif; default App adalah monbis.' ?></small>
+            <strong>Pilih saat testing</strong>
+            <small>Header <code>App</code> mengikuti aplikasi yang dipilih.</small>
         </div><?php endif; ?>
     </section>
 

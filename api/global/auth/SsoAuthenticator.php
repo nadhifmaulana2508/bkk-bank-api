@@ -33,10 +33,10 @@ final class SsoAuthenticator
         return null;
     }
 
-    public static function user(): array
+    public static function user(?string $token = null): array
     {
-        $token = self::bearerToken();
-        if (!$token) {
+        $token ??= self::bearerToken();
+        if (!is_string($token) || $token === '' || strlen($token) > 4096) {
             sendResponse(401, 'Unauthorized');
         }
 

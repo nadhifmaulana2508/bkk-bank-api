@@ -46,7 +46,6 @@ Dokumentasi interaktif:
 http://localhost/bank-api/admin/docs/global
 http://localhost/bank-api/admin/docs/simpeg
 http://localhost/bank-api/admin/docs/nora
-http://localhost/bank-api/admin/docs/dummy
 ~~~
 
 Development server:
@@ -56,7 +55,6 @@ https://devsso.bkkjateng.co.id
 https://devsso.bkkjateng.co.id/admin/docs/global
 https://devsso.bkkjateng.co.id/admin/docs/simpeg
 https://devsso.bkkjateng.co.id/admin/docs/nora
-https://devsso.bkkjateng.co.id/admin/docs/dummy
 ~~~
 
 Production server setelah seluruh pengujian selesai:
@@ -66,7 +64,6 @@ https://apisso.bkkjateng.co.id
 https://apisso.bkkjateng.co.id/admin/docs/global
 https://apisso.bkkjateng.co.id/admin/docs/simpeg
 https://apisso.bkkjateng.co.id/admin/docs/nora
-https://apisso.bkkjateng.co.id/admin/docs/dummy
 ~~~
 
 Untuk testing branch ini, tetap gunakan endpoint publik `/api/...`. Migrasi
@@ -116,6 +113,14 @@ Saat `APP_TOKEN_REQUIRED=false`, endpoint lama masih dapat diuji tanpa app
 token. Pada URL development baru, set `APP_TOKEN_REQUIRED=true` setelah tabel
 `api_applications` dan token aplikasi selesai disiapkan.
 
+Untuk memilih mode login dari aplikasi pemanggil, atur `SSO_LOGIN_TYPE=dev`
+atau `SSO_LOGIN_TYPE=prod` pada `.env` aplikasi tersebut dan kirim nilainya
+sebagai `type` ke `POST /api/auth/login`. Server Bank API memakai
+`SSO_DEV_PASSWORD` hanya pada mode dev. Mode ini hanya diterima jika server
+berstatus `APP_ENV=local` (request localhost) atau `APP_ENV=development`;
+gunakan `prod` untuk server produksi. Setelah login, kedua mode memakai token
+yang sama pada `/api/auth/whoami`.
+
 ## 3. Rekomendasi alat dan proteksi
 
 Gunakan halaman dokumentasi interaktif sesuai modul sebagai alat utama. API
@@ -154,7 +159,8 @@ Content-Type: application/json
 ~~~json
 {
   "id_peg": "<ID_PEGAWAI>",
-  "password": "<PASSWORD_PEGAWAI>"
+  "password": "<PASSWORD_PEGAWAI>",
+  "type": "prod"
 }
 ~~~
 
@@ -163,7 +169,8 @@ PowerShell:
 ~~~powershell
 $baseUrl = "http://localhost/bank-api"
 $appHeaders = @{ App = "simpeg"; "X-App-Token" = "<APP_TOKEN>" }
-$login = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/auth/login" -Headers $appHeaders -ContentType "application/json" -Body (@{ id_peg = "<ID_PEGAWAI>"; password = "<PASSWORD_PEGAWAI>" } | ConvertTo-Json)
+$loginType = if ($env:SSO_LOGIN_TYPE) { $env:SSO_LOGIN_TYPE } else { "prod" }
+$login = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/auth/login" -Headers $appHeaders -ContentType "application/json" -Body (@{ id_peg = "<ID_PEGAWAI>"; password = "<PASSWORD_PEGAWAI>"; type = $loginType } | ConvertTo-Json)
 $token = $login.data.token
 $token
 ~~~
@@ -185,6 +192,7 @@ Response sukses yang harus tetap dipertahankan:
 | Skenario | Expected |
 | --- | --- |
 | `id_peg` atau password tidak valid | HTTP 400, `ID pegawai dan password wajib valid, password minimal 6 karakter.` |
+| `type` selain `dev` atau `prod` | HTTP 400, `Tipe login harus dev atau prod.` |
 | `id_peg` tidak cocok dengan password | HTTP 401, `ID pegawai atau password salah.` |
 | aplikasi belum terdaftar atau token salah | HTTP 403, `Token aplikasi tidak valid atau tidak aktif.` |
 

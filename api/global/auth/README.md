@@ -6,36 +6,22 @@ perubahan profil, perubahan password, dan reset password.
 `api/legacy/AuthController.php` hanya adapter agar endpoint lama tetap memakai
 path, request, response, dan status code yang sama.
 
-Login pegawai menggunakan `id_peg` dan password. Kode
-aplikasi tidak lagi dikirim di body; identitas aplikasi tetap dibaca dari
-header `App` dan `X-App-Token`.
+Login memakai satu endpoint `POST /api/auth/login` dan menerima `id_peg`,
+`password`, serta `type` (`dev` atau `prod`). `type` boleh tidak dikirim untuk
+client lama; nilainya dianggap `prod`.
 
-## Login dummy untuk pengujian
+Untuk testing, atur `APP_ENV=local` dan `SSO_DEV_PASSWORD` pada `.env` milik
+Bank API. Login `type=dev` hanya diterima dari localhost ketika `APP_ENV=local`
+atau pada server ber-`APP_ENV=development`; production selalu menolak mode ini.
+Akun harus memiliki status login aktif dan jabatan aktif. App dan X-App-Token
+aktif tetap wajib untuk login `dev`, dan password akun `tb_apk.pass` tidak
+diubah.
 
-Untuk XAMPP, cukup atur `APP_ENV=local` pada `.env` milik `bank-api`.
-Endpoint dummy otomatis aktif hanya untuk request localhost; token aplikasi
-terdaftar dan akun pegawai aktif tetap wajib. Password dummy lokal memakai
-default development, atau dapat diganti dengan `SSO_DUMMY_PASSWORD`.
-`SSO_DUMMY_AUTH_ENABLED=false` dapat dipakai untuk menonaktifkannya secara
-eksplisit.
-
-Untuk pengujian dari KPI/SLA lokal ke SSO yang sudah di-deploy, konfigurasi
-environment dev di aaPanel dengan `APP_ENV=development`,
-`SSO_DUMMY_AUTH_ENABLED=true`, `SSO_DUMMY_PASSWORD`, dan
-`SSO_DUMMY_ALLOWED_IPS` berisi IP publik penguji (pisahkan beberapa IP dengan
-koma). Server harus melihat IP tersebut sebagai `REMOTE_ADDR`. Production
-tetap menolak endpoint dummy. Jangan gunakan kunci JWT production pada
-environment dev.
-
-`POST /api/auth/login-dummy` memakai ID pegawai dengan akun login dan jabatan
-aktif; akun `tb_apk.pass` tidak diubah. Header `App` dan `X-App-Token` dari
-aplikasi aktif yang terdaftar tetap wajib dikirim.
-
-`GET|POST /api/auth/auth-dummy` menerima token itu dan mengembalikan profil
-serta jabatan pegawai. JWT memakai format dan kunci SSO environment tersebut
-agar endpoint aplikasi yang dilindungi SSO dapat diuji. Token dev hanya
-digunakan pada layanan development. Setelah pengujian, matikan flag dan
-arahkan aplikasi kembali ke `/api/auth/login` dan `/api/auth/whoami`.
+Setiap aplikasi pemanggil mengatur `SSO_LOGIN_TYPE=dev` atau `SSO_LOGIN_TYPE=prod`
+pada `.env` miliknya, lalu mengirim nilainya sebagai `type` di body login.
+Gunakan `dev` hanya di environment testing. Sesudah login, kedua tipe memakai
+Bearer JWT yang sama pada `GET /api/auth/whoami` atau `POST /api/auth/whoami`.
+Jangan gunakan kunci JWT production pada environment development.
 
 ## Reset password oleh admin
 
