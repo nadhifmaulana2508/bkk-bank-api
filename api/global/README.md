@@ -10,6 +10,7 @@ sementara karena database dan UI TTD belum menjadi dependency backend.
 | Method | Endpoint | Response utama |
 |---|---|---|
 | POST | `/api/auth/login` | JWT dan identitas pegawai. |
+| GET | `/api/auth/whoami` | Identitas pegawai dari JWT. |
 | POST | `/api/auth/change-password` | Status perubahan password. |
 | POST | `/api/auth/update-profile` | Status perubahan email atau nomor telepon. |
 | POST | `/api/auth/check-email` | Alamat email SIMPEG yang sudah disamarkan berdasarkan `id_peg`. |

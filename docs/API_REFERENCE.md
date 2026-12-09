@@ -41,6 +41,7 @@ isi file langsung.
 | Method | Endpoint | Autentikasi | Input utama | Bentuk `data` pada response sukses |
 |---|---|---|---|---|
 | POST | `/api/auth/login` | App + X-App-Token | JSON: `id_peg`, `password`, `type` | `token`; pegawai non-job hanya untuk `ruang_hadir` |
+| GET | `/api/auth/whoami` | App token + Bearer JWT | Header Bearer | Identitas; `ruang_hadir` non-job mendapat profil dasar tanpa jabatan |
 | POST | `/api/auth/change-password` | App token + Bearer JWT | JSON: `old_password`, `new_password` | Hasil perubahan; lihat contoh Swagger |
 | POST | `/api/auth/update-profile` | App token + Bearer JWT | JSON: `email`, `telp` | Hasil perubahan; lihat contoh Swagger |
 | POST | `/api/auth/check-email` | App + X-App-Token | JSON: `id_peg` | Email SIMPEG tersamarkan: `email_masked` |

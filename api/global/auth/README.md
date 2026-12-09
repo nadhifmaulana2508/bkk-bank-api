@@ -23,7 +23,9 @@ dan tidak mengubah password akun `tb_apk.pass`.
 Setiap aplikasi pemanggil mengatur `SSO_LOGIN_TYPE=dev` atau `SSO_LOGIN_TYPE=prod`
 pada `.env` miliknya, lalu mengirim nilainya sebagai `type` di body login.
 Gunakan `dev` hanya di environment testing. Sesudah login, kedua tipe memakai
-Bearer JWT yang sama pada endpoint yang membutuhkan autentikasi pegawai. Jangan
+Bearer JWT yang sama pada `GET /api/auth/whoami` dan endpoint lain yang
+membutuhkan autentikasi pegawai. Jika pegawai `ruang_hadir` tidak memiliki
+jabatan aktif, `whoami` tetap mengembalikan profil dasar dari SIMPEG. Jangan
 gunakan kunci JWT production pada environment development.
 
 ## Reset password dengan ID pegawai

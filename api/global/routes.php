@@ -10,7 +10,7 @@ return static function (ApiRouter $router): void {
         [AuthController::class, 'adminResetPassword'],
         [[RequireAppMiddleware::class, 'handleRegisteredApplication']]
     );
-    $router->add(['GET', 'POST'], '/api/auth/whoami', [AuthController::class, 'whoami']);
+$router->add('GET', '/api/auth/whoami', [AuthController::class, 'whoami']);
     $router->post('/api/auth/change-password', [AuthController::class, 'changePassword']);
     $router->post('/api/auth/update-profile', [AuthController::class, 'updateProfile']);
     $router->post(
