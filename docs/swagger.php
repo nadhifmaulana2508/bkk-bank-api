@@ -55,6 +55,8 @@ $groupMeta = [
 ][$group];
 $hasDocs = in_array($group, ['global', 'simpeg', 'nora'], true);
 $docsDefaultApp = $group === 'global' ? 'monbis' : $group;
+$swaggerCssVersion = (string) (@filemtime(__DIR__ . '/swagger.css') ?: 1);
+$swaggerJsVersion = (string) (@filemtime(__DIR__ . '/swagger-init.js') ?: 1);
 $docsNavIcon = static fn(string $name): string => match ($name) {
     'overview' => '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>',
     'applications' => '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="6" rx="1"/><rect x="4" y="14" width="16" height="6" rx="1"/></svg>',
@@ -87,7 +89,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     <meta name="docs-app-default" content="<?= htmlspecialchars($docsDefaultApp, ENT_QUOTES, 'UTF-8') ?>">
     <meta name="docs-base" content="<?= htmlspecialchars($docsBaseUrl, ENT_QUOTES, 'UTF-8') ?>">
     <?php if ($hasDocs): ?><link rel="stylesheet" href="<?= htmlspecialchars($docsAssetBaseUrl . '/vendor/lenis/lenis.css?v=1.3.27', ENT_QUOTES, 'UTF-8') ?>"><?php endif; ?>
-    <link rel="stylesheet" href="<?= htmlspecialchars($docsAssetBaseUrl . '/swagger.css?v=20261204-2', ENT_QUOTES, 'UTF-8') ?>">
+    <link rel="stylesheet" href="<?= htmlspecialchars($docsAssetBaseUrl . '/swagger.css?v=' . $swaggerCssVersion, ENT_QUOTES, 'UTF-8') ?>">
 </head>
 <body>
 <aside class="docs-control-sidebar" id="docs-control-sidebar" data-control-sidebar aria-label="Navigasi Control Plane" aria-hidden="true" inert>
@@ -235,6 +237,6 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
 
 <script src="<?= htmlspecialchars($adminBaseUrl . '/theme.js', ENT_QUOTES, 'UTF-8') ?>" defer></script>
 <script src="<?= htmlspecialchars($docsAssetBaseUrl . '/control-sidebar.js?v=20261122-4', ENT_QUOTES, 'UTF-8') ?>" defer></script>
-<?php if ($hasDocs): ?><script src="<?= htmlspecialchars($docsAssetBaseUrl . '/vendor/lenis/lenis.min.js?v=1.3.27', ENT_QUOTES, 'UTF-8') ?>" defer></script><script src="<?= htmlspecialchars($docsAssetBaseUrl . '/swagger-init.js?v=20261204-2', ENT_QUOTES, 'UTF-8') ?>" defer></script><?php endif; ?>
+<?php if ($hasDocs): ?><script src="<?= htmlspecialchars($docsAssetBaseUrl . '/vendor/lenis/lenis.min.js?v=1.3.27', ENT_QUOTES, 'UTF-8') ?>" defer></script><script src="<?= htmlspecialchars($docsAssetBaseUrl . '/swagger-init.js?v=' . $swaggerJsVersion, ENT_QUOTES, 'UTF-8') ?>" defer></script><?php endif; ?>
 </body>
 </html>
