@@ -141,6 +141,148 @@
     return JSON.stringify(value, null, 2);
   };
 
+  const tableValue = (value) => {
+    if (value === null) return 'null';
+    if (value === undefined) return '';
+    return typeof value === 'object' ? JSON.stringify(value) : String(value);
+  };
+
+  const appendResponseTable = (container, title, headers, rows) => {
+    const section = document.createElement('section');
+    section.className = 'response-table-section';
+    if (title) {
+      const heading = document.createElement('h4');
+      heading.textContent = title;
+      section.appendChild(heading);
+    }
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'response-table-scroll';
+    const table = document.createElement('table');
+    table.className = 'response-table';
+    const head = document.createElement('thead');
+    const headerRow = document.createElement('tr');
+    headers.forEach((header) => {
+      const cell = document.createElement('th');
+      cell.textContent = header;
+      headerRow.appendChild(cell);
+    });
+    head.appendChild(headerRow);
+    table.appendChild(head);
+
+    const body = document.createElement('tbody');
+    const fragment = document.createDocumentFragment();
+    rows.forEach((row) => {
+      const tr = document.createElement('tr');
+      row.forEach((value) => {
+        const cell = document.createElement('td');
+        cell.textContent = tableValue(value);
+        tr.appendChild(cell);
+      });
+      fragment.appendChild(tr);
+    });
+    body.appendChild(fragment);
+    table.appendChild(body);
+    wrapper.appendChild(table);
+    section.appendChild(wrapper);
+    container.appendChild(section);
+  };
+
+  const appendObjectTable = (container, title, value) => {
+    const entries = Object.entries(value || {});
+    appendResponseTable(container, title, ['Field', 'Nilai'], entries);
+  };
+
+  const appendListTable = (container, title, values) => {
+    if (!values.length) {
+      const empty = document.createElement('p');
+      empty.className = 'response-empty';
+      empty.textContent = `${title}: tidak ada data.`;
+      container.appendChild(empty);
+      return;
+    }
+
+    const columns = [...new Set(values.flatMap((row) => (
+      row && typeof row === 'object' && !Array.isArray(row) ? Object.keys(row) : ['value']
+    )))];
+    const rows = values.map((row) => columns.map((column) => (
+      row && typeof row === 'object' && !Array.isArray(row) ? row[column] : row
+    )));
+    appendResponseTable(container, `${title} (${values.length} baris)`, columns, rows);
+  };
+
+  const renderResponseTable = (container, payload, contentType, rawText) => {
+    container.replaceChildren();
+    if (!contentType.includes('json')) {
+      appendObjectTable(container, 'Response', { content_type: contentType || 'unknown', body: rawText });
+      return;
+    }
+
+    if (!payload || typeof payload !== 'object') {
+      appendObjectTable(container, 'Response', { body: payload ?? rawText });
+      return;
+    }
+
+    if (Array.isArray(payload)) {
+      appendListTable(container, 'data', payload);
+      return;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(payload, 'status') || Object.prototype.hasOwnProperty.call(payload, 'message')) {
+      appendObjectTable(container, 'Response', { status: payload.status, message: payload.message });
+      if (Array.isArray(payload.data)) appendListTable(container, 'data', payload.data);
+      else if (payload.data && typeof payload.data === 'object') appendObjectTable(container, 'data', payload.data);
+      else if (payload.data !== null && payload.data !== undefined) appendObjectTable(container, 'data', { value: payload.data });
+      else {
+        const empty = document.createElement('p');
+        empty.className = 'response-empty';
+        empty.textContent = 'data kosong.';
+        container.appendChild(empty);
+      }
+      if (payload.meta && typeof payload.meta === 'object') appendObjectTable(container, 'meta', payload.meta);
+      return;
+    }
+
+    appendObjectTable(container, 'Response', payload);
+  };
+
+  const setResponseView = (card, view) => {
+    const table = $('[data-response-table]', card);
+    const output = $('[data-response-output]', card);
+    $$('[data-response-view]', card).forEach((button) => {
+      const selected = button.dataset.responseView === view;
+      button.classList.toggle('is-active', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+    if (table) table.hidden = view !== 'table';
+    if (output) output.hidden = view !== 'json';
+  };
+
+  const setResponsePerformance = (card, totalMilliseconds, serverMilliseconds) => {
+    const message = $('[data-response-performance]', card);
+    if (!message) return;
+
+    if (Number.isFinite(serverMilliseconds)) {
+      if (serverMilliseconds >= 1000) {
+        message.className = 'response-performance is-slow';
+        message.textContent = `Waktu server tinggi (${serverMilliseconds.toFixed(1)} ms). Jika konsisten di beberapa hit, endpoint ini mungkin belum optimal dan masih bisa dioptimalkan.`;
+      } else if (serverMilliseconds >= 500) {
+        message.className = 'response-performance is-watch';
+        message.textContent = `Proses server ${serverMilliseconds.toFixed(1)} ms. Pantau beberapa hit; jika konsisten, cek query dan proses backend.`;
+      } else if (totalMilliseconds >= 2000) {
+        message.className = 'response-performance is-network';
+        message.textContent = `Server merespons dalam ${serverMilliseconds.toFixed(1)} ms, tetapi waktu total ${totalMilliseconds.toFixed(1)} ms. Cek jaringan atau ukuran response.`;
+      } else {
+        message.className = 'response-performance is-fast';
+        message.textContent = `Tidak ada indikasi proses server lambat pada hit ini (${serverMilliseconds.toFixed(1)} ms). Bandingkan beberapa hit untuk baseline.`;
+      }
+      return;
+    }
+
+    message.className = 'response-performance is-unknown';
+    message.textContent = `Waktu total ${totalMilliseconds.toFixed(1)} ms mencakup jaringan dan transfer data. Waktu server tidak tersedia, jadi performa backend belum bisa dinilai.`;
+  };
+
   const copyText = async (value, button) => {
     const original = button.textContent;
     let copied = false;
@@ -303,8 +445,15 @@
               <button class="run-button" type="submit">Jalankan request</button>
             </form>
             <section class="response-panel" aria-live="polite">
-              <div class="response-heading"><strong>Response</strong><div class="response-actions"><button class="button-subtle" type="button" data-copy-response disabled>Salin response</button><span class="response-status" data-response-status>Belum dijalankan</span></div></div>
-              <pre class="response-output" data-response-output>Tekan Jalankan request untuk melihat hasil.</pre>
+              <div class="response-heading"><strong>Response</strong><div class="response-actions"><span class="response-status" data-response-status>Belum dijalankan</span><button class="button-subtle" type="button" data-copy-response disabled>Salin JSON</button></div></div>
+              <div class="response-timing"><span data-response-duration>Waktu total: —</span><span data-response-server-time>Waktu server: —</span></div>
+              <p class="response-performance" data-response-performance>Jalankan request untuk mengukur waktu response.</p>
+              <div class="response-view-controls" role="group" aria-label="Tampilan response">
+                <button class="response-view-button" type="button" data-response-view="table" aria-pressed="false" disabled>Tabel</button>
+                <button class="response-view-button is-active" type="button" data-response-view="json" aria-pressed="true" disabled>JSON</button>
+              </div>
+              <div class="response-view response-table-view" data-response-table hidden><p class="response-empty">Alihkan ke Tabel untuk melihat data terstruktur.</p></div>
+              <pre class="response-output response-view" data-response-output>Tekan Jalankan request untuk melihat hasil.</pre>
             </section>
           </div>
           <div class="responses-summary"><span class="section-kicker">RESPONSE CODES</span>${renderResponses(item)}</div>
@@ -364,9 +513,21 @@
       const card = form.closest('.operation-card');
       const output = $('[data-response-output]', card);
       const status = $('[data-response-status]', card);
-      output.textContent = `Parameter path '${missingPathParameter}' wajib diisi.`;
+      const table = $('[data-response-table]', card);
+      const message = `Parameter path '${missingPathParameter}' wajib diisi.`;
+      output.textContent = message;
+      card.dataset.responseJson = message;
+      renderResponseTable(table, { error: message }, 'application/json', message);
+      setResponseView(card, 'json');
+      $('[data-response-duration]', card).textContent = 'Waktu total: —';
+      $('[data-response-server-time]', card).textContent = 'Waktu server: —';
+      const performanceMessage = $('[data-response-performance]', card);
+      performanceMessage.className = 'response-performance is-unknown';
+      performanceMessage.textContent = 'Request belum dikirim karena parameter path belum diisi.';
       status.textContent = '400 Bad Request';
       status.className = 'response-status is-error';
+      $('[data-copy-response]', card).disabled = false;
+      $$('[data-response-view]', card).forEach((viewButton) => { viewButton.disabled = false; });
       return;
     }
     const base = String(serverSelect.value || window.location.origin).replace(/\/$/, '');
@@ -384,25 +545,68 @@
     const button = $('button[type="submit"]', form);
     const card = form.closest('.operation-card');
     const output = $('[data-response-output]', card);
+    const table = $('[data-response-table]', card);
     const status = $('[data-response-status]', card);
     const copyResponseButton = $('[data-copy-response]', card);
+    const viewButtons = $$('[data-response-view]', card);
+    const duration = $('[data-response-duration]', card);
+    const serverDuration = $('[data-response-server-time]', card);
+    const startedAt = performance.now();
     button.disabled = true;
     button.textContent = 'Menjalankan...';
     copyResponseButton.disabled = true;
+    viewButtons.forEach((viewButton) => { viewButton.disabled = true; });
+    setResponseView(card, 'json');
     status.textContent = 'Loading';
     status.className = 'response-status';
+    duration.textContent = 'Waktu total: mengukur...';
+    serverDuration.textContent = 'Waktu server: menunggu response...';
+    const performanceMessage = $('[data-response-performance]', card);
+    performanceMessage.className = 'response-performance is-unknown';
+    performanceMessage.textContent = 'Mengukur waktu response...';
     try {
       const response = await fetch(url, { method, headers, body: form.dataset.hasBody === '1' ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
-      const text = await response.text();
+      const contentType = response.headers.get('Content-Type') || '';
+      let text;
+      let payload;
+      if (contentType.toLowerCase().includes('json') || contentType.toLowerCase().startsWith('text/')) {
+        text = await response.text();
+        try { payload = JSON.parse(text); } catch (_) { payload = text; }
+      } else {
+        const blob = await response.blob();
+        text = `Response biner: ${blob.size} byte (${contentType || 'content type tidak tersedia'}).`;
+        payload = null;
+      }
+      const elapsedMilliseconds = performance.now() - startedAt;
+      const serverTimeHeader = response.headers.get('X-Response-Time-Ms');
+      const serverMillisecondsValue = serverTimeHeader === null ? null : Number(serverTimeHeader);
+      const serverMilliseconds = Number.isFinite(serverMillisecondsValue) ? serverMillisecondsValue : null;
       output.textContent = formatJson(text);
+      card.dataset.responseJson = output.textContent;
+      renderResponseTable(table, payload, contentType.toLowerCase(), text);
+      setResponseView(card, 'json');
+      duration.textContent = `Waktu total: ${elapsedMilliseconds.toFixed(1)} ms`;
+      serverDuration.textContent = serverMilliseconds === null
+        ? 'Waktu server: tidak tersedia'
+        : `Waktu server: ${Number(serverMilliseconds).toFixed(1)} ms`;
+      setResponsePerformance(card, elapsedMilliseconds, serverMilliseconds);
       status.textContent = `${response.status} ${response.statusText}`;
       status.className = `response-status ${response.ok ? 'is-success' : 'is-error'}`;
       copyResponseButton.disabled = false;
+      viewButtons.forEach((viewButton) => { viewButton.disabled = false; });
     } catch (error) {
       output.textContent = error.message || 'Request gagal dijalankan.';
+      card.dataset.responseJson = output.textContent;
+      renderResponseTable(table, { error: output.textContent }, 'application/json', output.textContent);
+      setResponseView(card, 'json');
+      const elapsedMilliseconds = performance.now() - startedAt;
+      duration.textContent = `Waktu total: ${elapsedMilliseconds.toFixed(1)} ms`;
+      serverDuration.textContent = 'Waktu server: tidak tersedia';
+      setResponsePerformance(card, elapsedMilliseconds, null);
       status.textContent = 'Network error';
       status.className = 'response-status is-error';
       copyResponseButton.disabled = false;
+      viewButtons.forEach((viewButton) => { viewButton.disabled = false; });
     } finally {
       button.disabled = false;
       button.textContent = 'Jalankan request';
@@ -464,8 +668,14 @@
     }
     const responseCopyButton = event.target.closest('[data-copy-response]');
     if (responseCopyButton && !responseCopyButton.disabled) {
-      const output = $('[data-response-output]', responseCopyButton.closest('.operation-card'));
-      if (output) copyText(output.textContent, responseCopyButton);
+      const card = responseCopyButton.closest('.operation-card');
+      const output = $('[data-response-output]', card);
+      if (output) copyText(card.dataset.responseJson || output.textContent, responseCopyButton);
+      return;
+    }
+    const responseViewButton = event.target.closest('[data-response-view]');
+    if (responseViewButton && !responseViewButton.disabled) {
+      setResponseView(responseViewButton.closest('.operation-card'), responseViewButton.dataset.responseView);
     }
   });
 

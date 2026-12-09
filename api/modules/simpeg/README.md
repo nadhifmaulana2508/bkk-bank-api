@@ -23,61 +23,65 @@ terisolasi, tergantung sumber data yang tersedia.
 
 ## Endpoint pencarian pegawai
 
-Endpoint ini tidak memakai token login. Endpoint mengembalikan field ringkas
-untuk pilihan pegawai.
+Endpoint ini tidak memakai Bearer JWT, tetapi tetap memerlukan header `App`
+dan `X-App-Token`. Response berisi data ringkas untuk pilihan pegawai.
 
-```text
-GET /api/simpeg/pegawai/search?id_peg=<ID_PEGAWAI>
-GET /api/simpeg/pegawai/search?nama=<NAMA_PEGAWAI>
-```
+| Method | Endpoint | Input |
+|---|---|---|
+| GET | `/api/simpeg/pegawai/search` | Salah satu query `id_peg` atau `nama`. |
 
-Isi salah satu parameter `id_peg` atau `nama`. Hasil selalu berupa array
-dengan field `employee_id`, `full_name`, `kode`, `job_position`, dan
-`unit_kerja`, maksimal 50 data. `unit_kerja` berasal dari
-`tb_master_jabatan.nama_unit_kerja`.
+Isi salah satu parameter `id_peg` atau `nama`. Hasil maksimal 50 data.
+
+| Field `data[]` | Sumber/keterangan |
+|---|---|
+| `employee_id`, `full_name` | ID pegawai dan nama. |
+| `kode`, `job_position` | Kode jabatan dan nama jabatan. |
+| `unit_kerja` | `tb_master_jabatan.nama_unit_kerja`. |
 
 ## Direktori organisasi untuk KPI
 
-Endpoint direktori berikut bersifat read-only dan wajib memakai header `App`
-serta `X-App-Token` dari aplikasi terdaftar. Semua kode dan ID dikembalikan
-sebagai string. Pagination memakai `page` (default `1`) dan `per_page`
-(default `100`, maksimum `200`). Endpoint pegawai, penempatan, dan unit kerja
-menerima `updated_since` dalam ISO 8601; perubahan dengan timestamp sama dapat
-terulang, jadi client sebaiknya melakukan upsert berdasarkan ID/kode.
+Endpoint unit kerja bersifat read-only dan wajib memakai header `App` serta
+`X-App-Token` dari aplikasi terdaftar. Kode dikembalikan sebagai string.
+Pagination memakai `page` (default `1`) dan `per_page` (default `100`, maksimum
+`200`). Endpoint ini menerima `updated_since` dalam ISO 8601; perubahan dengan
+timestamp sama dapat terulang, jadi client sebaiknya melakukan upsert berdasarkan
+kode unit.
 
-```text
-GET /api/simpeg/jabatan
-GET /api/simpeg/pegawai
-GET /api/simpeg/penempatan
-GET /api/simpeg/unit-kerja
-```
+| Endpoint | Data utama |
+|---|---|
+| `GET /api/simpeg/unit-kerja` | Master unit kerja. |
 
-- `jabatan` menggabungkan `tb_master_jabatan` dengan baris `tb_jabatan` berstatus
-  `Aktif` melalui `kode_jabatan`. Satu baris dikembalikan per pemegang aktif;
-  posisi kosong tetap muncul dengan field penempatan bernilai `null`. Sumber
-  `tb_master_jabatan` belum memiliki timestamp perubahan, jadi data perlu
-  disinkronkan penuh dengan pagination dan parameter `updated_since` ditolak.
-- `pegawai` memakai `tb_pegawai.status_kepeg` sebagai `status_pegawai`,
-  menyertakan kode sumber `status_aktif`, dan timestamp `updated_at`.
-- `penempatan` mencakup riwayat penempatan, tanggal efektif, status, kode unit,
-  serta metadata jabatan dan timestamp perubahan.
-- `unit-kerja` memetakan level sumber `KP`, `KW`, `KC`, dan `KK` ke jenis unit
-  `PUSAT`, `KANWIL`, `KC`, dan `KK`. Tabel sumber `tb_kantor` belum memiliki
-  kolom parent unit.
+| Endpoint | Isi response dan catatan sinkronisasi |
+|---|---|
+| `unit-kerja` | Memetakan level `KP`, `KW`, `KC`, `KK` menjadi `PUSAT`, `KANWIL`, `KC`, `KK`. Tabel `tb_kantor` tidak memiliki kolom parent unit. |
 
-Response memakai envelope API biasa: array data di `data` dan informasi
-`page`, `per_page`, `total`, `total_pages`, `has_more`, serta filter di `meta`.
-Relasi jabatan mengikuti `tb_master_jabatan.parent_kode_jabatan`; pemegang aktif
-berasal dari `tb_jabatan` dan menyertakan `kode_unit`. Karena satu kode jabatan
-bisa punya beberapa pemegang aktif di unit berbeda dan `tb_kantor` belum punya
-parent unit, response mengirim semua pemegang aktif agar KPI menerapkan aturan
-penilai tanpa menebak pemegang lintas unit.
+## Nominatif pegawai
+
+| Endpoint | Data utama |
+|---|---|
+| `GET /api/simpeg/list-pegawai-aktif` | Semua pegawai dengan jabatan aktif terbaru; tanpa pagination. |
+
+Endpoint ini wajib memakai header `App` dan `X-App-Token` dari aplikasi
+terdaftar. Endpoint mengembalikan semua pegawai yang memiliki jabatan dengan
+`status_jab = 'Aktif'`, satu baris per pegawai. Jika ada beberapa jabatan aktif,
+diambil yang memiliki `tmt_jabatan` terbaru; tanggal yang sama diurutkan memakai
+`id_jab` terbesar.
+
+| Field response nominatif | Keterangan |
+|---|---|
+| `kode_cabang`, `kode_kantor_detail`, `branch_name` | Kode cabang, kode kantor, dan nama kantor. |
+| `employee_id`, `full_name`, `tgl_lahir` | Identitas pegawai. |
+| `telp`, `email` | Kontak pegawai. |
+| `unit_kerja`, `job_position`, `level`, `group_jabatan` | Informasi jabatan yang dipilih. |
+
+Response memakai envelope API biasa: array data ada di `data`, dan jumlah baris
+ada di `meta.total`.
 
 ## Mengubah status login SSO
 
-```text
-POST /api/simpeg/pegawai/status
-```
+| Method | Endpoint | Input |
+|---|---|---|
+| POST | `/api/simpeg/pegawai/status` | JSON: `id_peg`, `status`. |
 
 Kirim header `App` dan `X-App-Token` dari aplikasi aktif mana pun yang sudah
 terdaftar di Registry, lalu body JSON berikut:
@@ -89,19 +93,35 @@ terdaftar di Registry, lalu body JSON berikut:
 }
 ```
 
-Nilai `"0"` atau `"non job"` memblokir login dan request dengan JWT yang sudah
-terbit. Nilai `"1"` mengaktifkan login kembali. Response menyertakan `nama`
-pegawai dari `tb_pegawai` serta `can_login`.
+Nilai `"0"` memblokir semua login dan request dengan JWT yang sudah terbit.
+Nilai `"non job"` membatasi login ke aplikasi `ruang_hadir`; JWT-nya juga hanya
+berlaku untuk request dengan token aplikasi tersebut. Nilai `"1"` mengizinkan
+login ke semua aplikasi terdaftar.
+
+| Field `data` | Keterangan |
+|---|---|
+| `id_peg`, `nama` | Identitas pegawai dari `tb_pegawai`. |
+| `status` | Status login terbaru. |
+| `can_login` | Apakah pegawai dapat login ke setidaknya satu aplikasi. |
+| `login_scope` | `none`, `ruang_hadir`, atau `all_registered_apps`. |
 
 ## Endpoint AO
 
 AO termasuk data SIMPEG. URL lama tetap dipertahankan dan membutuhkan Bearer
 token:
 
-```text
-GET /api/simpeg/ao/list?type_ao=dana&kode_kantor=000
-Authorization: Bearer <JWT_LOGIN>
-```
+| Method | Endpoint | Query | Auth |
+|---|---|---|---|
+| GET | `/api/simpeg/ao/list` | `type_ao`, `kode_kantor` | Bearer JWT dan App token. |
 
 Jika `kode_kantor=000`, API mengambil seluruh AO dari kantor `001` sampai
 `028`.
+
+| Field `data[]` | Keterangan |
+|---|---|
+| `employee_id`, `full_name` | Identitas AO. |
+| `kode_cabang`, `branch_name` | Kode dan nama kantor. |
+| `job_position` | Jabatan AO. |
+
+Tabel field response seluruh endpoint SIMPEG tersedia di
+[katalog API](../../../docs/API_REFERENCE.md).

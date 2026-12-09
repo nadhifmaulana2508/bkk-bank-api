@@ -1,6 +1,7 @@
 # Dokumentasi API NORA
 
 Dokumentasi ini menjelaskan endpoint untuk mencari rekening debitur, membaca detail kredit, dan mengambil seluruh agunan rekening.
+Katalog endpoint dan waktu respons ada di [Referensi API berbentuk tabel](API_REFERENCE.md).
 
 ## URL dokumentasi
 
@@ -34,7 +35,16 @@ Authorization: Bearer <JWT_HASIL_API_AUTH_LOGIN>
 
 Kode aplikasi pada JWT harus sama dengan nilai header `App`.
 
-## Endpoint
+## Ringkasan endpoint
+
+| Method | Endpoint | Input | Response `data` |
+|---|---|---|---|
+| GET | `/api/v1/nora/credit-accounts` | `query`, `branch_code`, `limit` | Daftar rekening dan ringkasan kredit. |
+| GET | `/api/v1/nora/credit-accounts/{account_id}` | Path `account_id` | Rekening dan jumlah agunan. |
+| GET | `/api/v1/nora/credit-accounts/{account_id}/collaterals` | Path `account_id` | Daftar agunan. |
+| GET | `/api/v1/nora/branches` | `active` | Daftar cabang. |
+
+## Detail response
 
 ### Cari rekening
 
@@ -44,37 +54,19 @@ GET /api/v1/nora/credit-accounts?query={keyword}&branch_code={kode_cabang}&limit
 
 `query` dapat berisi nomor rekening atau nama nasabah dan minimal 3 karakter. `limit` bernilai 20 secara default dan dibatasi maksimal 50.
 
-```json
-{
-  "status": 200,
-  "message": "OK",
-  "data": [
-    {
-      "account_id": "identifier-dari-api",
-      "account_number": "001234567890",
-      "customer_id": "CORE-CUSTOMER-456",
-      "customer_name": "Nama Nasabah",
-      "marital_status": "married",
-      "collateral_count": 1,
-      "plafond": "100000000.00",
-      "status_kredit": "KREDIT AKTIF",
-      "tgl_realisasi": "2026-01-15",
-      "tgl_jatuh_tempo": "2029-01-15",
-      "kolek": "L",
-      "branch": {
-        "code": "001",
-        "name": "Kantor Cabang Contoh",
-        "is_active": true
-      },
-      "selectable": true
-    }
-  ],
-  "meta": {
-    "limit": 20,
-    "count": 1
-  }
-}
-```
+| Field `data[]` | Tipe | Keterangan |
+|---|---|---|
+| `account_id` | string | ID rekening internal API untuk request detail. |
+| `account_number` | string | Nomor rekening; nol di depan dipertahankan. |
+| `customer_id`, `customer_name` | string | Identitas dan nama nasabah. |
+| `marital_status` | string/null | Status pernikahan jika tersedia. |
+| `collateral_count` | integer | Jumlah agunan. |
+| `plafond` | string/number | Plafond kredit. |
+| `status_kredit`, `kolek` | string | Status kredit dan kolektibilitas. |
+| `tgl_realisasi`, `tgl_jatuh_tempo` | date | Tanggal realisasi dan jatuh tempo. |
+| `branch` | object | `code`, `name`, dan `is_active`. |
+| `selectable` | boolean | Penanda apakah item dapat dipilih client. |
+| `meta.limit`, `meta.count` | integer | Batas dan jumlah hasil. |
 
 Nomor rekening selalu dikirim sebagai string agar angka nol di depan tetap tersimpan.
 
@@ -86,18 +78,12 @@ GET /api/v1/nora/credit-accounts/{account_id}
 
 `account_id` harus memakai nilai dari response pencarian. Endpoint ini hanya mengembalikan identitas rekening, jumlah agunan, dan seluruh agunan yang terhubung.
 
-```json
-{
-  "status": 200,
-  "message": "OK",
-  "data": {
-    "account_id": "identifier-dari-api",
-    "account_number": "001234567890",
-    "collateral_count": 1,
-    "collaterals": []
-  }
-}
-```
+| Field `data` | Tipe | Keterangan |
+|---|---|---|
+| `account_id` | string | ID rekening internal API. |
+| `account_number` | string | Nomor rekening. |
+| `collateral_count` | integer | Jumlah semua agunan yang terhubung. |
+| `collaterals` | array | Daftar seluruh agunan rekening. |
 
 `collateral_count` dihitung dari seluruh baris `list_agunan` dengan pasangan `kode_cabang` dan `no_rekening` yang sama.
 
@@ -109,27 +95,15 @@ GET /api/v1/nora/credit-accounts/{account_id}/collaterals
 
 Endpoint ini mengembalikan seluruh agunan rekening. Jika satu rekening memiliki lima agunan, array `data` berisi lima objek agunan.
 
-```json
-{
-  "status": 200,
-  "message": "OK",
-  "data": [
-    {
-      "collateral_id": "AG-000123",
-      "collateral_code": "AG-000123",
-      "type_code": "TANAH_BANGUNAN",
-      "type_name": "Tanah dan Bangunan",
-      "description": "Deskripsi agunan",
-      "legal_reference": "SHM-123",
-      "value": "100000000.00",
-      "account_id": "identifier-dari-api"
-    }
-  ],
-  "meta": {
-    "count": 1
-  }
-}
-```
+| Field `data[]` | Tipe | Keterangan |
+|---|---|---|
+| `collateral_id`, `collateral_code` | string | ID dan kode agunan. |
+| `type_code`, `type_name` | string | Kode dan nama jenis agunan. |
+| `description` | string/null | Deskripsi agunan. |
+| `legal_reference` | string/null | Referensi dokumen legal. |
+| `value` | string/number | Nilai agunan. |
+| `account_id` | string | ID rekening internal API. |
+| `meta.count` | integer | Jumlah agunan pada response. |
 
 ### Master cabang
 
@@ -138,6 +112,12 @@ GET /api/v1/nora/branches?active=true
 ```
 
 Endpoint ini hanya membutuhkan token aplikasi. Nilai `code` berasal dari `dpk.kode_kantor`.
+
+| Field `data[]` | Tipe | Keterangan |
+|---|---|---|
+| `code` | string | Kode kantor. |
+| `name` | string | Nama kantor. |
+| `is_active` | boolean | Status aktif cabang. |
 
 ## Aturan akses cabang
 

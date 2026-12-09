@@ -44,11 +44,11 @@ menu dapat dicentang per user dari menu **RBAC**.
 
 - melihat aplikasi terdaftar, status, masa berlaku, hit 7 hari, dan hit terakhir;
 - membuat aplikasi baru dengan token random 256-bit;
-- menyalin token aplikasi dari registry tanpa rotasi jika salinan vault tersedia;
+- menyalin token aplikasi dari registry tanpa rotasi jika salinan vault tersedia, atau memulihkan salinan vault dari token aktif yang masih dipegang aplikasi;
 - memperpanjang atau mengubah status tanpa menghapus riwayat hit;
 - merotasi token sehingga token lama langsung tidak berlaku;
 - melihat hit terbaru dan rekap hit 14 hari terakhir;
-- mencatat aksi admin create, update, rotate, dan reveal tanpa menyimpan token mentah di audit log.
+- mencatat aksi admin create, update, rotate, reveal, dan pemulihan vault tanpa menyimpan token mentah di audit log.
 - membuat atau menonaktifkan user web serta mengatur permission per menu;
 - memilih pegawai internal dari pencarian direktori berdasarkan nama atau `id_peg`,
   atau membuat user eksternal dengan form manual;
@@ -65,9 +65,12 @@ merotasi token.
 Jika vault belum siap saat aplikasi dibuat atau token dirotasi, registry tetap
 berhasil menyimpan hash dan dialog menampilkan token mentah satu kali. Salin
 token sebelum dialog ditutup. Ikon salin pada aplikasi yang belum punya salinan
-vault tetap hanya mencoba menyalin dan menampilkan alasan jika salinan belum
-tersedia. Rotasi selalu dilakukan lewat aksi rotasi terpisah setelah konfirmasi;
-token lama langsung tidak berlaku setelah rotasi berhasil.
+vault meminta admin menempelkan token aktif dari konfigurasi aplikasi. Server
+mencocokkan token dengan hash yang sedang aktif sebelum menyimpannya; token salah
+tidak mengubah data dan token mentah tidak dicatat di audit log. Request valid
+dari aplikasi juga dapat mengisi vault otomatis. Jika token asli tidak lagi
+tersedia, rotasi tetap diperlukan dan token lama langsung tidak berlaku setelah
+rotasi berhasil.
 
 `APP_TOKEN_ENCRYPTION_KEY` dapat diisi dengan Base64 32-byte key untuk memakai
 kunci khusus. Jika kosong, vault menurunkan kunci terpisah memakai HKDF dari

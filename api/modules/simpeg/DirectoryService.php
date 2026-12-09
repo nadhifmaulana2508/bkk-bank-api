@@ -69,6 +69,92 @@ final class DirectoryService
         );
     }
 
+    /** @return array{items: array<int, array<string, mixed>>, meta: array{total: int}} */
+    public static function activeEmployeeNominative(): array
+    {
+        global $pdo;
+
+        $statement = $pdo->prepare(
+            'SELECT
+                k.kode_cabang AS kode_cabang,
+                k.kode_kantor_detail,
+                j.id_peg AS employee_id,
+                p.nama AS full_name,
+                k.nama_kantor AS branch_name,
+                p.tgl_lhr AS tgl_lahir,
+                p.telp,
+                p.email,
+                mj.nama_unit_kerja AS unit_kerja,
+                mj.nama_jabatan AS job_position,
+                mj.level,
+                mj.group_jabatan
+             FROM tb_jabatan j
+             INNER JOIN tb_pegawai p ON j.id_peg = p.id_peg
+             INNER JOIN tb_master_jabatan mj
+                ON CAST(j.kode_jabatan AS CHAR) = CAST(mj.kode_jabatan AS CHAR)
+             LEFT JOIN tb_kantor k
+                ON j.unit_kerja = k.kode_kantor_detail
+             WHERE j.status_jab = \'Aktif\'
+               AND NOT EXISTS (
+                    SELECT 1
+                    FROM tb_jabatan newer
+                    WHERE newer.id_peg = j.id_peg
+                      AND newer.status_jab = \'Aktif\'
+                      AND (
+                            (newer.tmt_jabatan IS NOT NULL AND j.tmt_jabatan IS NULL)
+                            OR newer.tmt_jabatan > j.tmt_jabatan
+                            OR (newer.tmt_jabatan = j.tmt_jabatan AND newer.id_jab > j.id_jab)
+                            OR (newer.tmt_jabatan IS NULL AND j.tmt_jabatan IS NULL AND newer.id_jab > j.id_jab)
+                      )
+               )
+             ORDER BY k.kode_cabang ASC, k.kode_kantor_detail ASC, p.nama ASC, j.id_jab ASC'
+        );
+        $statement->execute();
+        $items = $statement->fetchAll(PDO::FETCH_ASSOC);
+
+        return ['items' => $items, 'meta' => ['total' => count($items)]];
+    }
+
+    /** @return array{items: array<int, array<string, mixed>>, meta: array<string, mixed>} */
+    public static function allEmployeeNominative(int $page, int $perPage): array
+    {
+        return self::employeeNominative($page, $perPage);
+    }
+
+    /** @return array{items: array<int, array<string, mixed>>, meta: array<string, mixed>} */
+    private static function employeeNominative(int $page, int $perPage): array
+    {
+        $from = '
+            FROM tb_pegawai p
+            LEFT JOIN tb_jabatan j ON j.id_peg = p.id_peg
+            LEFT JOIN tb_master_jabatan mj
+                ON CAST(j.kode_jabatan AS CHAR) = CAST(mj.kode_jabatan AS CHAR)
+            LEFT JOIN tb_kantor k
+                ON j.unit_kerja = k.kode_kantor_detail';
+
+        return self::paginate(
+            'SELECT
+                k.kode_cabang AS kode_cabang,
+                k.kode_kantor_detail,
+                p.id_peg AS employee_id,
+                p.nama AS full_name,
+                k.nama_kantor AS branch_name,
+                p.tgl_lhr AS tgl_lahir,
+                p.telp,
+                p.email,
+                mj.nama_unit_kerja AS unit_kerja,
+                mj.nama_jabatan AS job_position,
+                mj.level,
+                mj.group_jabatan' . $from . '
+             ORDER BY k.kode_cabang ASC, k.kode_kantor_detail ASC, p.nama ASC, j.id_jab ASC',
+            'SELECT COUNT(*)' . $from,
+            [],
+            $page,
+            $perPage,
+            null
+        );
+    }
+
     /** @return array{items: array<int, array<string, mixed>>, meta: array<string, mixed>} */
     public static function assignments(int $page, int $perPage, ?string $updatedSince): array
     {

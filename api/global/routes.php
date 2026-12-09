@@ -13,6 +13,11 @@ return static function (ApiRouter $router): void {
     $router->add(['GET', 'POST'], '/api/auth/whoami', [AuthController::class, 'whoami']);
     $router->post('/api/auth/change-password', [AuthController::class, 'changePassword']);
     $router->post('/api/auth/update-profile', [AuthController::class, 'updateProfile']);
+    $router->post(
+        '/api/auth/check-email',
+        [AuthController::class, 'checkEmail'],
+        [[RequireAppMiddleware::class, 'handleRegisteredApplication']]
+    );
     $router->post('/api/auth/forgot-password', [AuthController::class, 'forgotPassword']);
     $router->post('/api/auth/resend-otp', [AuthController::class, 'resendOtp']);
     $router->post('/api/auth/verify-otp', [AuthController::class, 'verifyOtp']);

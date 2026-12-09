@@ -87,13 +87,30 @@ final class SsoService
             sendResponse(401, 'ID pegawai atau password salah.');
         }
 
-        if (SsoAuthenticator::isLoginBlockedStatus($user['status'] ?? null)) {
-            $employeeName = trim((string) ($user['nama'] ?? ''));
-            $subject = $employeeName !== '' ? 'Pegawai ' . $employeeName : 'Akun pegawai';
-            sendResponse(403, $subject . ' berstatus nonaktif atau non job dan tidak dapat login ke aplikasi yang menggunakan SSO.');
+        $nonJobRuangHadirLogin = false;
+        $accountStatus = $user['status'] ?? null;
+        if (SsoAuthenticator::isLoginBlockedStatus($accountStatus)) {
+            if (!SsoAuthenticator::isNonJobStatus($accountStatus)) {
+                sendResponse(403, 'Akun pegawai berstatus nonaktif dan tidak dapat login.');
+            }
+
+            if (!is_array($application)) {
+                $application = AppTokenAuthenticator::application(true);
+            }
+            $app = is_array($application)
+                ? strtolower((string) ($application['app_code'] ?? ''))
+                : '';
+            if ($app !== 'ruang_hadir') {
+                sendResponse(403, 'Pegawai berstatus non job hanya dapat login ke aplikasi Ruang Hadir.');
+            }
+            $nonJobRuangHadirLogin = true;
         }
 
-        if ($type === 'dev' && !is_array(EmployeeService::findActiveByIdPeg($idPeg))) {
+        if (
+            $type === 'dev'
+            && !$nonJobRuangHadirLogin
+            && !is_array(EmployeeService::findActiveByIdPeg($idPeg))
+        ) {
             sendResponse(403, 'Pegawai tidak memiliki jabatan aktif dan tidak dapat login.');
         }
 
@@ -123,6 +140,13 @@ final class SsoService
 
         $user = SsoAuthenticator::user($token);
         $data = EmployeeService::findActiveByIdPeg((string)$user['id_peg']);
+        if (!is_array($data) && ($user['app'] ?? '') === 'ruang_hadir') {
+            $data = EmployeeService::findByIdPeg((string) $user['id_peg']);
+        }
+
+        if (!is_array($data)) {
+            sendResponse(404, 'Data pegawai tidak ditemukan.');
+        }
 
         sendResponse(200, 'OK', $data);
     }
@@ -211,6 +235,39 @@ final class SsoService
         self::sendPasswordOtp();
     }
 
+    public static function checkEmail(): void
+    {
+        global $pdo;
+
+        $input = jsonRequestBody();
+        $idPeg = self::validatedIdPeg($input['id_peg'] ?? null);
+        if ($idPeg === null) {
+            sendResponse(400, 'ID pegawai wajib diisi dengan format yang valid.');
+        }
+
+        $stmt = $pdo->prepare(
+            'SELECT p.id_peg, p.email
+             FROM tb_pegawai p
+             INNER JOIN tb_apk a ON a.id_peg = p.id_peg
+             WHERE p.id_peg = :id_peg
+             LIMIT 1'
+        );
+        $stmt->execute(['id_peg' => $idPeg]);
+        $pegawai = $stmt->fetch(PDO::FETCH_ASSOC);
+        $email = is_array($pegawai) && is_string($pegawai['email'] ?? null)
+            ? trim($pegawai['email'])
+            : '';
+
+        if (!is_array($pegawai) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            sendResponse(404, 'Email SIMPEG untuk ID pegawai tersebut tidak ditemukan.');
+        }
+
+        sendResponse(200, 'Email terdaftar di SIMPEG.', [
+            'id_peg' => (string) $pegawai['id_peg'],
+            'email_masked' => self::maskEmail($email),
+        ]);
+    }
+
     public static function resendOtp(): void
     {
         self::sendPasswordOtp();
@@ -221,21 +278,50 @@ final class SsoService
         global $pdo;
 
         $input = jsonRequestBody();
-        $email = $input['email'] ?? '';
-        if (is_string($email)) {
-            $email = trim($email);
-        }
-        if (!is_string($email) || strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            sendResponse(400, 'Email wajib diisi');
+        $idPegInput = $input['id_peg'] ?? null;
+        $emailInput = $input['email'] ?? null;
+        $idPeg = self::validatedIdPeg($idPegInput);
+        $email = is_string($emailInput) ? trim($emailInput) : '';
+        $hasIdPeg = array_key_exists('id_peg', $input)
+            && $idPegInput !== null
+            && (!is_string($idPegInput) || trim($idPegInput) !== '');
+
+        if (($hasIdPeg && $idPeg === null) || ($hasIdPeg && $email !== '')) {
+            sendResponse(400, 'Kirim salah satu: id_peg atau email.');
         }
 
-        $stmt = $pdo->prepare(
-            'SELECT id_peg, nama FROM tb_pegawai WHERE email = :email LIMIT 1'
-        );
-        $stmt->execute(['email' => $email]);
+        if ($idPeg !== null) {
+            $stmt = $pdo->prepare(
+                'SELECT p.id_peg, p.nama, p.email
+                 FROM tb_pegawai p
+                 INNER JOIN tb_apk a ON a.id_peg = p.id_peg
+                 WHERE p.id_peg = :id_peg
+                 LIMIT 1'
+            );
+            $stmt->execute(['id_peg' => $idPeg]);
+        } elseif ($email !== '' && strlen($email) <= 254 && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            // Pertahankan dukungan email untuk aplikasi lama, tetapi selalu
+            // kirim OTP ke alamat yang tersimpan di SIMPEG.
+            $stmt = $pdo->prepare(
+                'SELECT p.id_peg, p.nama, p.email
+                 FROM tb_pegawai p
+                 INNER JOIN tb_apk a ON a.id_peg = p.id_peg
+                 WHERE p.email = :email
+                 LIMIT 1'
+            );
+            $stmt->execute(['email' => $email]);
+        } else {
+            sendResponse(400, 'ID pegawai atau email wajib diisi dengan format yang valid.');
+        }
+
         $pegawai = $stmt->fetch();
         if (!$pegawai) {
-            sendResponse(404, 'Email tidak terdaftar di sistem!');
+            sendResponse(404, 'Data akun atau email SIMPEG tidak ditemukan.');
+        }
+
+        $email = is_string($pegawai['email'] ?? null) ? trim($pegawai['email']) : '';
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            sendResponse(422, 'Email SIMPEG belum tersedia atau formatnya tidak valid.');
         }
 
         $otpCode = sprintf('%06d', random_int(0, 999999));
@@ -254,9 +340,34 @@ final class SsoService
             sendResponse(500, 'Gagal mengirim email OTP. Silakan coba lagi nanti.');
         }
 
-        sendResponse(200, 'Kode OTP berhasil dikirim ke email Anda.', [
+        sendResponse(200, 'Kode OTP berhasil dikirim ke ' . self::maskEmail($email) . '.', [
             'otp_token' => $otpToken,
+            'email_masked' => self::maskEmail($email),
         ]);
+    }
+
+    private static function validatedIdPeg($value): ?string
+    {
+        if (!is_string($value)) {
+            return null;
+        }
+
+        $idPeg = trim($value);
+        if ($idPeg === '' || strlen($idPeg) > 80 || !preg_match('/^[A-Za-z0-9._-]+$/', $idPeg)) {
+            return null;
+        }
+
+        return $idPeg;
+    }
+
+    private static function maskEmail(string $email): string
+    {
+        $separator = strrpos($email, '@');
+        if ($separator === false) {
+            return '***';
+        }
+
+        return substr($email, 0, 1) . '***' . substr($email, $separator);
     }
 
     public static function verifyOtp(): void
@@ -397,7 +508,9 @@ final class SsoService
         $update = $pdo->prepare('UPDATE tb_apk SET pass = :pass WHERE id_peg = :id_peg');
         $update->execute(['pass' => $hashedPassword, 'id_peg' => $idPeg]);
 
-        $canLogin = !SsoAuthenticator::isLoginBlockedStatus($account['status'] ?? null);
+        $canLogin = !SsoAuthenticator::isLoginBlockedStatus($account['status'] ?? null)
+            || SsoAuthenticator::isNonJobStatus($account['status'] ?? null);
+        $loginScope = SsoAuthenticator::loginScope($account['status'] ?? null);
         $employeeName = trim((string) ($account['nama'] ?? ''));
         $subject = $employeeName !== '' ? 'pegawai ' . $employeeName : 'pegawai ' . $idPeg;
         $message = 'Password sementara ' . $subject . ' berhasil direset ke tanggal lahir format ddmmyy. Minta pegawai segera menggantinya setelah login.';
@@ -411,6 +524,7 @@ final class SsoService
             'temporary_password' => $temporaryPassword,
             'password_format' => 'ddmmyy',
             'can_login' => $canLogin,
+            'login_scope' => $loginScope,
         ]);
     }
 

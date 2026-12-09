@@ -29,6 +29,9 @@ dengan aturan endpoint.
 Panduan pengembangan lengkap tersedia di
 `docs/architecture/API_MODERN_ARCHITECTURE.md`.
 
+Referensi endpoint, input, bentuk response, dan pengukuran waktu tersedia di
+[katalog API berbentuk tabel](../docs/API_REFERENCE.md).
+
 ## Aturan kompatibilitas
 
 Endpoint yang sudah digunakan aplikasi lain tidak boleh diganti path, method,

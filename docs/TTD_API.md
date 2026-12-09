@@ -81,11 +81,13 @@ curl -X POST "http://localhost/bank-api/api/ttd/sign" \
 
 Response berhasil mengandung:
 
-- `signature_url`: URL gambar TTD;
-- `verification_url`: URL halaman verifikasi;
-- `qr_content`: nilai yang dapat dibuat menjadi QR Code;
-- `document_hash`: SHA-256 yang tercatat;
-- `signed_at`: waktu signing.
+| Field | Isi |
+|---|---|
+| `signature_url` | URL gambar TTD. |
+| `verification_url` | URL halaman verifikasi. |
+| `qr_content` | Nilai yang dapat dibuat menjadi QR Code. |
+| `document_hash` | SHA-256 yang tercatat. |
+| `signed_at` | Waktu signing. |
 
 Jika TTD belum terdaftar, endpoint mengembalikan HTTP `409` dengan `code` `SIGNATURE_NOT_REGISTERED` dan `register_url` menuju halaman registrasi TTD.
 

@@ -20,18 +20,8 @@ return static function (ApiRouter $router): void {
         [[RequireAppMiddleware::class, 'handleRegisteredApplication']]
     );
     $router->get(
-        '/api/simpeg/jabatan',
-        [DirectoryController::class, 'positions'],
-        [[RequireAppMiddleware::class, 'handleRegisteredApplication']]
-    );
-    $router->get(
-        '/api/simpeg/pegawai',
-        [DirectoryController::class, 'employees'],
-        [[RequireAppMiddleware::class, 'handleRegisteredApplication']]
-    );
-    $router->get(
-        '/api/simpeg/penempatan',
-        [DirectoryController::class, 'assignments'],
+        '/api/simpeg/list-pegawai-aktif',
+        [DirectoryController::class, 'activeEmployeeNominative'],
         [[RequireAppMiddleware::class, 'handleRegisteredApplication']]
     );
     $router->get(

@@ -161,6 +161,27 @@ code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 .response-status.is-success { background: var(--green-bg); color: var(--green); }
 .response-status.is-error { background: var(--red-bg); color: var(--red); }
 .response-output { min-height: 110px; max-height: 360px; margin: 0; overflow: auto; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: #f4f4f5; color: #3f3f46; font-size: 11px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+.response-timing { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 10px; color: var(--muted); font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.response-performance { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-subtle); color: var(--muted-strong); font-size: 11px; }
+.response-performance.is-slow { border-color: var(--red); background: var(--red-bg); color: var(--red); }
+.response-performance.is-watch { border-color: var(--amber); background: var(--amber-bg); color: var(--amber); }
+.response-performance.is-network { border-color: var(--blue); background: var(--blue-bg); color: var(--blue); }
+.response-performance.is-fast { border-color: var(--green); background: var(--green-bg); color: var(--green); }
+.response-performance.is-unknown { color: var(--muted-strong); }
+.response-view-controls { display: flex; gap: 4px; margin-bottom: 10px; }
+.response-view-button { min-height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--muted-strong); font-size: 11px; }
+.response-view-button.is-active { border-color: var(--text); background: var(--text); color: var(--surface); }
+.response-view-button:disabled { cursor: not-allowed; opacity: .5; }
+.response-view[hidden] { display: none; }
+.response-table-view { max-height: 420px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.response-table-section + .response-table-section { border-top: 1px solid var(--border); }
+.response-table-section h4 { margin: 0; padding: 9px 10px; color: var(--muted-strong); font-size: 11px; font-weight: 700; }
+.response-table-scroll { overflow: auto; }
+.response-table { width: 100%; border-collapse: collapse; font-size: 11px; text-align: left; }
+.response-table th, .response-table td { min-width: 90px; max-width: 320px; padding: 7px 10px; border-top: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
+.response-table th { position: sticky; top: 0; background: var(--surface-subtle); color: var(--muted-strong); font-weight: 700; }
+.response-table td { color: var(--text); }
+.response-empty { margin: 0; padding: 12px; color: var(--muted); font-size: 11px; }
 
 /* Request runner: keep the form readable and give the response the full card width. */
 .request-layout { grid-template-columns: minmax(0, 1fr); align-items: start; }

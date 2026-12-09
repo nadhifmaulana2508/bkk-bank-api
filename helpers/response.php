@@ -23,8 +23,19 @@ function sendResponse(int $status, string $message, $data = null, ?array $meta =
         $json = '{"status":500,"message":"Gagal membuat response JSON.","data":null}';
     }
 
+    addResponseTimeHeader();
     echo $json;
     exit;
+}
+
+function addResponseTimeHeader(): void {
+    $startedAt = $GLOBALS['api_request_started_at'] ?? null;
+    if (!is_int($startedAt)) {
+        return;
+    }
+
+    $elapsedMilliseconds = (hrtime(true) - $startedAt) / 1_000_000;
+    header('X-Response-Time-Ms: ' . number_format($elapsedMilliseconds, 3, '.', ''));
 }
 
 ?>

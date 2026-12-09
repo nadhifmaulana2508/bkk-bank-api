@@ -35,6 +35,11 @@ final class AuthController
         SsoService::updateProfile();
     }
 
+    public static function checkEmail(): void
+    {
+        SsoService::checkEmail();
+    }
+
     public static function forgotPassword(): void
     {
         SsoService::forgotPassword();

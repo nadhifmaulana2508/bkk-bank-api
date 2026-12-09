@@ -121,6 +121,10 @@ berstatus `APP_ENV=local` (request localhost) atau `APP_ENV=development`;
 gunakan `prod` untuk server produksi. Setelah login, kedua mode memakai token
 yang sama pada `/api/auth/whoami`.
 
+Pegawai dengan status `non job` hanya dapat login jika `App` dan
+`X-App-Token` terdaftar untuk `ruang_hadir`; tokennya juga hanya dapat dipakai
+bersama app token tersebut. Status `0` tetap memblokir login.
+
 ## 3. Rekomendasi alat dan proteksi
 
 Gunakan halaman dokumentasi interaktif sesuai modul sebagai alat utama. API

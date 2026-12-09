@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/SsoConfig.php';
+require_once __DIR__ . '/AppTokenAuthenticator.php';
 require_once dirname(__DIR__, 3) . '/config/db.php';
 require_once dirname(__DIR__, 3) . '/helpers/response.php';
 require_once dirname(__DIR__, 3) . '/helpers/jwt.php';
@@ -12,8 +13,28 @@ final class SsoAuthenticator
     public static function isLoginBlockedStatus($status): bool
     {
         $status = strtolower(trim((string) ($status ?? '')));
+        $status = preg_replace('/\s+/', ' ', str_replace(['_', '-'], ' ', $status));
 
-        return in_array($status, ['0', 'non job'], true);
+        return $status === '0' || $status === 'non job';
+    }
+
+    /** @param mixed $status */
+    public static function isNonJobStatus($status): bool
+    {
+        $status = strtolower(trim((string) ($status ?? '')));
+        $status = preg_replace('/\s+/', ' ', str_replace(['_', '-'], ' ', $status));
+
+        return $status === 'non job';
+    }
+
+    /** @param mixed $status */
+    public static function loginScope($status): string
+    {
+        if (strtolower(trim((string) ($status ?? ''))) === '0') {
+            return 'none';
+        }
+
+        return self::isNonJobStatus($status) ? 'ruang_hadir' : 'all_registered_apps';
     }
 
     public static function bearerToken(): ?string
@@ -63,7 +84,23 @@ final class SsoAuthenticator
             sendResponse(401, 'Invalid token');
         }
         if (self::isLoginBlockedStatus($status)) {
-            sendResponse(403, 'Akun pegawai berstatus nonaktif atau non job.');
+            $nonJobForRuangHadir = self::isNonJobStatus($status)
+                && strtolower((string) ($decoded['app'] ?? '')) === 'ruang_hadir';
+
+            if ($nonJobForRuangHadir) {
+                $application = AppTokenAuthenticator::current();
+                if (!is_array($application)) {
+                    $application = AppTokenAuthenticator::application(true);
+                }
+                $nonJobForRuangHadir = is_array($application)
+                    && strtolower((string) ($application['app_code'] ?? '')) === 'ruang_hadir';
+            }
+
+            if (!$nonJobForRuangHadir) {
+                sendResponse(403, self::isNonJobStatus($status)
+                    ? 'Pegawai berstatus non job hanya dapat mengakses aplikasi Ruang Hadir.'
+                    : 'Akun pegawai berstatus nonaktif.');
+            }
         }
 
         return $decoded;

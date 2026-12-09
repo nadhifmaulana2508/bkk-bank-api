@@ -45,7 +45,7 @@ final class EmployeeController
 
         $name = trim((string) ($data['nama'] ?? '')) ?: $data['id_peg'];
         if ($data['status'] === 'non job') {
-            $message = $name . ' ditandai non job dan tidak dapat login ke aplikasi yang menggunakan SSO.';
+            $message = $name . ' ditandai non job dan hanya dapat login ke aplikasi Ruang Hadir.';
         } elseif ($data['status'] === '0') {
             $message = $name . ' dinonaktifkan dan tidak dapat login ke aplikasi yang menggunakan SSO.';
         } else {

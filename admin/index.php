@@ -229,7 +229,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
                 <div class="panel-heading panel-heading-with-toolbar">
                     <div>
                         <h2>Registry aplikasi</h2>
-                        <p class="panel-description">Salin token dari ikon tiap aplikasi. Token lama masuk vault otomatis setelah APP_TOKEN_ENCRYPTION_KEY disetel dan aplikasi mengirim request valid.</p>
+                        <p class="panel-description">Salin token dari ikon tiap aplikasi. Jika salinan vault belum tersedia, masukkan token aktif dari konfigurasi aplikasi untuk menyimpannya tanpa rotasi.</p>
                     </div>
                     <div class="panel-toolbar">
                         <label class="search-field" for="application-search">
@@ -459,6 +459,39 @@ X-App-Token: &lt;MONBIS_SSO_TOKEN&gt;</pre>
                 <button class="button button-primary" id="done-token" type="button">Saya sudah menyimpannya</button>
             </div>
         </div>
+    </dialog>
+
+    <dialog class="dialog" id="restore-token-dialog" aria-labelledby="restore-token-title">
+        <form class="dialog-card" id="restore-token-form">
+            <div class="dialog-heading">
+                <div>
+                    <p class="eyebrow">TOKEN VAULT</p>
+                    <h2 id="restore-token-title">Pulihkan salinan token</h2>
+                </div>
+                <button class="icon-button" id="close-restore-token" type="button" aria-label="Tutup dialog">Ã—</button>
+            </div>
+            <p class="lede">Salinan token aplikasi ini belum ada di vault. Tempel token yang saat ini dipakai aplikasi; token akan dicocokkan dengan token aktif dan disimpan tanpa rotasi.</p>
+            <div class="credential-meta">
+                <div>
+                    <span>Aplikasi</span>
+                    <strong id="restore-token-app-name">-</strong>
+                </div>
+                <div>
+                    <span>Kode aplikasi</span>
+                    <code id="restore-token-app-code">-</code>
+                </div>
+            </div>
+            <div class="field restore-token-field">
+                <label for="restore-token-value">Token aktif</label>
+                <input id="restore-token-value" type="password" name="token" required minlength="8" maxlength="255" autocomplete="off" autocapitalize="off" spellcheck="false">
+                <small class="field-help">Token yang tidak cocok tidak akan disimpan. Request valid dari aplikasi juga dapat mengisi vault otomatis.</small>
+            </div>
+            <p class="form-error" id="restore-token-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="button button-ghost" id="cancel-restore-token" type="button">Batal</button>
+                <button class="button button-primary" id="save-restore-token" type="submit">Simpan dan salin</button>
+            </div>
+        </form>
     </dialog>
 
     <dialog class="dialog confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message">

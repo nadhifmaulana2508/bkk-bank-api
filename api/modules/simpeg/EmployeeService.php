@@ -98,6 +98,38 @@ final class EmployeeService
         return $results[0] ?? false;
     }
 
+    /**
+     * Return the base profile for an employee without an active assignment.
+     * This is used by the attendance app for non-job employees.
+     *
+     * @return array<string, mixed>|false
+     */
+    public static function findByIdPeg(string $idPeg): array|false
+    {
+        global $pdo;
+
+        $statement = $pdo->prepare(
+            'SELECT
+                p.id_peg AS employee_id,
+                p.nama AS full_name,
+                p.email,
+                p.telp,
+                NULL AS kode,
+                NULL AS branch_name,
+                NULL AS unit_kerja,
+                NULL AS job_position,
+                NULL AS level,
+                NULL AS group_jabatan
+             FROM tb_pegawai p
+             WHERE p.id_peg = :id_peg
+             LIMIT 1'
+        );
+        $statement->execute(['id_peg' => $idPeg]);
+        $employee = $statement->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($employee) ? $employee : false;
+    }
+
     /** @param mixed $idPeg @param mixed $status @return array<string, mixed> */
     public static function updateLoginStatus($idPeg, $status): array
     {
@@ -118,6 +150,7 @@ final class EmployeeService
             throw new InvalidArgumentException("Status harus '0', '1', atau 'non job'.");
         }
         $status = strtolower(trim($status));
+        $status = preg_replace('/\s+/', ' ', str_replace(['_', '-'], ' ', $status));
         if (!in_array($status, ['0', '1', 'non job'], true)) {
             throw new InvalidArgumentException("Status harus '0', '1', atau 'non job'.");
         }
@@ -142,7 +175,12 @@ final class EmployeeService
             'id_peg' => $idPeg,
             'nama' => (string) ($account['nama'] ?? ''),
             'status' => $status,
-            'can_login' => !in_array($status, ['0', 'non job'], true),
+            'can_login' => $status !== '0',
+            'login_scope' => match ($status) {
+                '0' => 'none',
+                'non job' => 'ruang_hadir',
+                default => 'all_registered_apps',
+            },
         ];
     }
 }

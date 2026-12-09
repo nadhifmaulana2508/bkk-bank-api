@@ -25,6 +25,28 @@ final class DirectoryController
         );
     }
 
+    public static function activeEmployeeNominative(): void
+    {
+        try {
+            $result = DirectoryService::activeEmployeeNominative();
+        } catch (Throwable $exception) {
+            error_log('[API] SIMPEG active employee query failed: ' . $exception->getMessage());
+            sendResponse(503, 'Data direktori SIMPEG sedang tidak tersedia.');
+        }
+
+        sendResponse(200, 'OK', $result['items'], $result['meta']);
+    }
+
+    public static function allEmployeeNominative(): void
+    {
+        self::respondWithPage(
+            static fn(int $page, int $perPage, ?string $updatedSince): array =>
+                DirectoryService::allEmployeeNominative($page, $perPage),
+            false,
+            [10, 50, 100]
+        );
+    }
+
     public static function assignments(): void
     {
         self::respondWithPage(static fn(int $page, int $perPage, ?string $updatedSince): array =>
@@ -40,10 +62,16 @@ final class DirectoryController
     }
 
     /** @param callable(int, int, ?string): array $fetch */
-    private static function respondWithPage(callable $fetch, bool $supportsUpdatedSince = true): void
+    private static function respondWithPage(
+        callable $fetch,
+        bool $supportsUpdatedSince = true,
+        array $perPageOptions = []
+    ): void
     {
         $page = self::integerParameter('page', 1, 1000000);
-        $perPage = self::integerParameter('per_page', 100, 200);
+        $perPage = $perPageOptions === []
+            ? self::integerParameter('per_page', 100, 200)
+            : self::pageSizeParameter($perPageOptions);
         $updatedSince = $supportsUpdatedSince ? self::updatedSince() : null;
 
         try {
@@ -54,6 +82,26 @@ final class DirectoryController
         }
 
         sendResponse(200, 'OK', $result['items'], $result['meta']);
+    }
+
+    /** @param array<int, int> $allowed */
+    private static function pageSizeParameter(array $allowed): int
+    {
+        if (!array_key_exists('per_page', $_GET)) {
+            return $allowed[0];
+        }
+
+        $value = $_GET['per_page'];
+        if (!is_string($value) || !ctype_digit($value)) {
+            sendResponse(400, 'Parameter per_page harus berupa bilangan bulat positif.');
+        }
+
+        $integer = (int) $value;
+        if (!in_array($integer, $allowed, true)) {
+            sendResponse(400, 'Parameter per_page harus salah satu dari: ' . implode(', ', $allowed) . '.');
+        }
+
+        return $integer;
     }
 
     private static function integerParameter(string $name, int $default, int $maximum): int

@@ -60,6 +60,7 @@ $spec['info']['description'] = $group === 'global'
     : ($group === 'nora'
         ? 'Dokumentasi endpoint NORA untuk pencarian rekening, detail kredit, agunan, dan master cabang.'
         : 'Dokumentasi endpoint SIMPEG untuk data pegawai dan AO.');
+$spec['info']['description'] .= ' Jalankan request untuk melihat response JSON (default) atau tabel. Waktu total dan waktu proses server (header X-Response-Time-Ms) ditampilkan dalam milidetik; waktu server di atas 1.000 ms diberi saran untuk ditinjau.';
 
 $groupTag = match ($group) {
     'simpeg' => 'SIMPEG',

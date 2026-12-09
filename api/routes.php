@@ -12,6 +12,7 @@ $router->addGlobalMiddleware([RequireAppMiddleware::class, 'handle']);
 
 $routeFiles = [
     __DIR__ . '/global/routes.php',
+    __DIR__ . '/global/files/routes.php',
     __DIR__ . '/modules/simpeg/routes.php',
     __DIR__ . '/modules/nora/routes.php',
 ];

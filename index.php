@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+$GLOBALS['api_request_started_at'] = hrtime(true);
+
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 require_once __DIR__ . '/config/env.php';
@@ -33,7 +35,12 @@ header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; bas
 header('X-Permitted-Cross-Domain-Policies: none');
 header('Cache-Control: no-store');
 
-$maxRequestBytes = 1024 * 1024;
+$requestContentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
+$isFileUploadRequest = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST'
+    && str_starts_with($requestContentType, 'multipart/form-data')
+    && is_string($requestPath)
+    && preg_match('#/api/v1/files/?$#', $requestPath) === 1;
+$maxRequestBytes = $isFileUploadRequest ? 4 * 1024 * 1024 : 1024 * 1024;
 if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $maxRequestBytes) {
     http_response_code(413);
     echo json_encode([
@@ -60,6 +67,7 @@ if ($origin !== '' && in_array($origin, $allowedOrigins, true)) {
     header('Access-Control-Allow-Credentials: true');
     header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
     header('Access-Control-Allow-Headers: Origin, Content-Type, Accept, Authorization, App, X-App-Name, X-App-Token, X-Employee-Id');
+    header('Access-Control-Expose-Headers: X-Response-Time-Ms');
     header('Vary: Origin');
 }
 
@@ -75,6 +83,9 @@ set_exception_handler(static function (Throwable $exception): void {
         http_response_code(500);
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
+        if (function_exists('addResponseTimeHeader')) {
+            addResponseTimeHeader();
+        }
     }
     echo json_encode([
         'status' => 500,

@@ -127,6 +127,10 @@ switch ($action) {
         AdminSession::requirePermission('registry.manage');
         AdminController::revealToken();
         break;
+    case 'restore-token':
+        AdminSession::requirePermission('registry.manage');
+        AdminController::restoreToken();
+        break;
     case 'user-create':
         AdminSession::requirePermission('users.manage');
         AdminController::createUser();

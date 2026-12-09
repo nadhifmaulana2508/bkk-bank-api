@@ -43,6 +43,22 @@ final class AdminController
         self::respond(static fn(): array => AdminApplicationService::revealToken((int) $id), 'Token aplikasi siap disalin.');
     }
 
+    public static function restoreToken(): void
+    {
+        $payload = jsonRequestBody();
+        $id = $payload['id'] ?? null;
+        $token = $payload['token'] ?? null;
+        if (!is_string($token)) {
+            sendResponse(422, 'Token aktif wajib diisi.');
+            return;
+        }
+
+        self::respond(
+            static fn(): array => AdminApplicationService::restoreToken((int) $id, $token),
+            'Token aktif berhasil disimpan ke vault tanpa rotasi.'
+        );
+    }
+
     public static function users(): void
     {
         self::respond(static fn(): array => AdminUserService::dashboard());

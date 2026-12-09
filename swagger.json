@@ -3,7 +3,7 @@
   "info": {
     "title": "SSO API BKK",
     "version": "1.0.0",
-    "description": "SSO API untuk SIMPEG, MONBIS, dll (JWT Based)"
+    "description": "API BKK untuk SIMPEG, NORA, dan integrasi lain. Response JSON memakai envelope status/message/data/meta. Runner dokumentasi menampilkan JSON sebagai default dengan opsi tabel. Waktu proses aplikasi tersedia di header X-Response-Time-Ms dalam milidetik; proses server di atas 1.000 ms diberi saran untuk ditinjau."
   },
   "servers": [
     {
@@ -23,7 +23,7 @@
     "/api/auth/login": {
       "post": {
         "summary": "Login menggunakan id_peg + password",
-        "description": "type=prod memeriksa password akun pegawai. type=dev memakai SSO_DEV_PASSWORD dan hanya diterima pada APP_ENV=local dari localhost atau APP_ENV=development. Production menolak type=dev. Login dev wajib memakai App dan X-App-Token aplikasi aktif serta akun berstatus login dan jabatan aktif.",
+        "description": "type=prod memeriksa password akun pegawai. type=dev memakai SSO_DEV_PASSWORD dan hanya diterima pada APP_ENV=local dari localhost atau APP_ENV=development. Production menolak type=dev. Status 0 tetap diblokir. Pegawai berstatus non job hanya dapat login ke aplikasi terdaftar ruang_hadir dengan App dan X-App-Token valid; JWT-nya hanya berlaku untuk request aplikasi ruang_hadir.",
         "tags": ["Auth"],
         "security": [
           {
@@ -83,7 +83,7 @@
             "description": "ID/password tidak valid atau type bukan dev/prod"
           },
           "403": {
-            "description": "App token tidak valid atau akun pegawai nonaktif/non job"
+            "description": "App token tidak valid, akun berstatus 0, atau pegawai non job mencoba aplikasi selain ruang_hadir"
           },
           "404": {
             "description": "type=dev tidak tersedia pada environment ini"
@@ -122,7 +122,7 @@
                     "type": "string",
                     "enum": ["0", "1", "non job"],
                     "example": "non job",
-                    "description": "0 atau non job memblokir login; 1 mengaktifkan kembali."
+                    "description": "0 memblokir semua login; non job hanya mengizinkan aplikasi ruang_hadir; 1 mengizinkan semua aplikasi terdaftar."
                   }
                 }
               }
@@ -136,12 +136,13 @@
               "application/json": {
                 "example": {
                   "status": 200,
-                  "message": "Status login pegawai berhasil diperbarui.",
+                  "message": "Nama Pegawai ditandai non job dan hanya dapat login ke aplikasi Ruang Hadir.",
                   "data": {
                     "id_peg": "102-119",
                     "nama": "Nama Pegawai",
                     "status": "non job",
-                    "can_login": false
+                    "can_login": true,
+                    "login_scope": "ruang_hadir"
                   }
                 }
               }
@@ -155,79 +156,6 @@
           },
           "422": {
             "description": "ID akun tidak ditemukan atau status tidak valid"
-          }
-        }
-      }
-    },
-    "/api/auth/whoami": {
-      "get": {
-        "summary": "Ambil data user dari token (Bearer)",
-        "description": "Gunakan Bearer JWT hasil /api/auth/login, baik login type=dev maupun type=prod.",
-        "tags": ["Auth"],
-        "security": [
-          {
-            "appTokenAuth": [],
-            "appCode": [],
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Data user",
-            "content": {
-              "application/json": {
-                "example": {
-                  "status": 200,
-                  "message": "OK",
-                  "data": {
-                    "employee_id": "102-119",
-                    "full_name": "Nama Pegawai",
-                    "branch_name": "Kantor Cabang",
-                    "job_position": "Staff"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token tidak valid / expired"
-          }
-        }
-      },
-      "post": {
-        "summary": "Ambil data user dari token (Body JSON)",
-        "description": "Alternatif mengirim JWT hasil /api/auth/login pada body JSON; berlaku untuk type=dev maupun type=prod.",
-        "security": [
-          {
-            "appTokenAuth": [],
-            "appCode": []
-          }
-        ],
-        "tags": ["Auth"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["token"],
-                "properties": {
-                  "token": {
-                    "type": "string",
-                    "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-                    "description": "JWT yang didapat dari /api/auth/login."
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Data user"
-          },
-          "401": {
-            "description": "Token tidak valid / expired"
           }
         }
       }
@@ -325,9 +253,10 @@
         }
       }
     },
-    "/api/auth/forgot-password": {
+    "/api/auth/check-email": {
       "post": {
-        "summary": "Kirim OTP Reset Password ke Email",
+        "summary": "Cek Email SIMPEG dari ID Pegawai",
+        "description": "Kirim id_peg untuk memastikan email SIMPEG tersedia. Response hanya menampilkan email tersamarkan.",
         "tags": ["Reset Password"],
         "security": [
           {
@@ -341,11 +270,14 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["email"],
+                "required": ["id_peg"],
                 "properties": {
-                  "email": {
+                  "id_peg": {
                     "type": "string",
-                    "example": "pegawai_bkk@gmail.com"
+                    "maxLength": 80,
+                    "pattern": "^[A-Za-z0-9._-]+$",
+                    "example": "102-119",
+                    "description": "ID pegawai yang akan dicek email SIMPEG-nya."
                   }
                 }
               }
@@ -354,13 +286,84 @@
         },
         "responses": {
           "200": {
-            "description": "Kode OTP berhasil dikirim, mengembalikan otp_token sementara"
+            "description": "Email SIMPEG ditemukan",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 200,
+                  "message": "Email terdaftar di SIMPEG.",
+                  "data": {
+                    "id_peg": "102-119",
+                    "email_masked": "s***@gmail.com"
+                  }
+                }
+              }
+            }
           },
           "400": {
-            "description": "Email wajib diisi"
+            "description": "ID pegawai wajib diisi dengan format yang valid"
           },
           "404": {
-            "description": "Email tidak terdaftar di sistem"
+            "description": "Email SIMPEG untuk ID pegawai tersebut tidak ditemukan"
+          }
+        }
+      }
+    },
+    "/api/auth/forgot-password": {
+      "post": {
+        "summary": "Kirim OTP Reset Password dengan ID Pegawai",
+        "description": "Kirim id_peg agar OTP dikirim ke email yang terdaftar di SIMPEG. Body email tetap diterima untuk kompatibilitas client lama.",
+        "tags": ["Reset Password"],
+        "security": [
+          {
+            "appTokenAuth": [],
+            "appCode": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["id_peg"],
+                "properties": {
+                  "id_peg": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "^[A-Za-z0-9._-]+$",
+                    "example": "102-119",
+                    "description": "ID pegawai; OTP dikirim ke email SIMPEG yang terdaftar."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kode OTP berhasil dikirim",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 200,
+                  "message": "Kode OTP berhasil dikirim ke s***@gmail.com.",
+                  "data": {
+                    "otp_token": "eyJhbGciOiJIUzI1NiIs...",
+                    "email_masked": "s***@gmail.com"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID pegawai atau email wajib diisi dengan format yang valid"
+          },
+          "404": {
+            "description": "Data akun atau email SIMPEG tidak ditemukan"
+          },
+          "422": {
+            "description": "Email SIMPEG belum tersedia atau formatnya tidak valid"
           },
           "500": {
             "description": "Gagal mengirim email OTP (Error Mailer)"
@@ -370,8 +373,8 @@
     },
     "/api/auth/resend-otp": {
       "post": {
-        "summary": "Kirim ulang OTP Reset Password ke Email",
-        "description": "Gunakan endpoint ini jika OTP sebelumnya belum diterima atau sudah kadaluarsa. Token OTP baru akan dikembalikan.",
+        "summary": "Kirim Ulang OTP Reset Password dengan ID Pegawai",
+        "description": "Kirim id_peg agar OTP baru dikirim ke email SIMPEG terdaftar. Body email tetap diterima untuk kompatibilitas client lama.",
         "tags": ["Reset Password"],
         "security": [
           {
@@ -385,11 +388,14 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["email"],
+                "required": ["id_peg"],
                 "properties": {
-                  "email": {
+                  "id_peg": {
                     "type": "string",
-                    "example": "pegawai_bkk@gmail.com"
+                    "maxLength": 80,
+                    "pattern": "^[A-Za-z0-9._-]+$",
+                    "example": "102-119",
+                    "description": "ID pegawai; OTP dikirim ke email SIMPEG yang terdaftar."
                   }
                 }
               }
@@ -398,13 +404,28 @@
         },
         "responses": {
           "200": {
-            "description": "OTP baru berhasil dikirim, mengembalikan otp_token sementara"
+            "description": "OTP baru berhasil dikirim",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 200,
+                  "message": "Kode OTP berhasil dikirim ke s***@gmail.com.",
+                  "data": {
+                    "otp_token": "eyJhbGciOiJIUzI1NiIs...",
+                    "email_masked": "s***@gmail.com"
+                  }
+                }
+              }
+            }
           },
           "400": {
-            "description": "Email wajib diisi"
+            "description": "ID pegawai atau email wajib diisi dengan format yang valid"
           },
           "404": {
-            "description": "Email tidak terdaftar di sistem"
+            "description": "Data akun atau email SIMPEG tidak ditemukan"
+          },
+          "422": {
+            "description": "Email SIMPEG belum tersedia atau formatnya tidak valid"
           },
           "500": {
             "description": "Gagal mengirim email OTP (Error Mailer atau akun SMTP suspended)"
@@ -509,7 +530,7 @@
     "/api/auth/admin-reset-password": {
       "post": {
         "summary": "Reset Password oleh Admin (Tanggal Lahir)",
-        "description": "Admin mengirim id_peg. Password sementara diatur dari kolom tgl_lhr di tb_pegawai dengan format ddmmyy. Gunakan App dan X-App-Token yang cocok dari aplikasi aktif mana pun yang sudah terdaftar di Registry.",
+        "description": "Admin mengirim id_peg. Password sementara diatur dari kolom tgl_lhr di tb_pegawai dengan format ddmmyy. Response menyertakan can_login dan login_scope; non job hanya dapat login ke ruang_hadir, sedangkan status 0 tetap diblokir. Gunakan App dan X-App-Token dari aplikasi aktif yang terdaftar di Registry.",
         "tags": ["Reset Password"],
         "security": [
           {
@@ -550,7 +571,8 @@
                     "nama": "Nama Pegawai",
                     "temporary_password": "010180",
                     "password_format": "ddmmyy",
-                    "can_login": true
+                    "can_login": true,
+                    "login_scope": "all_registered_apps"
                   }
                 }
               }
@@ -641,7 +663,7 @@
     "/api/simpeg/pegawai/search": {
       "get": {
         "summary": "Cari data pegawai berdasarkan id_peg atau nama",
-        "description": "Cari pegawai berdasarkan id_peg atau sebagian nama. Endpoint memakai app token dan mengembalikan field ringkas yang konsisten dengan whoami.",
+        "description": "Cari pegawai berdasarkan id_peg atau sebagian nama. Endpoint memakai app token dan mengembalikan field ringkas identitas pegawai.",
         "tags": ["SIMPEG"],
         "security": [
           {
@@ -697,10 +719,10 @@
         }
       }
     },
-    "/api/simpeg/jabatan": {
+    "/api/simpeg/list-pegawai-aktif": {
       "get": {
-        "summary": "Daftar master jabatan SIMPEG",
-        "description": "Mengembalikan semua master jabatan termasuk posisi yang belum terisi, digabung dengan penempatan berstatus Aktif. Satu baris diberikan untuk setiap pemegang aktif; posisi kosong tetap muncul dengan field penempatan bernilai null. Kode jabatan dan relasi jabatan dikirim sebagai string. Tabel master belum menyediakan kolom waktu perubahan; gunakan pagination dan sinkronkan seluruh halaman.",
+        "summary": "Daftar nominatif seluruh pegawai dengan jabatan aktif terbaru",
+        "description": "Mengembalikan semua pegawai yang memiliki jabatan berstatus Aktif, satu baris per pegawai. Jabatan dipilih berdasarkan tmt_jabatan terbaru, lalu id_jab terbesar jika tanggal sama. Tidak memakai pagination. Header App dan X-App-Token wajib karena respons memuat data pribadi.",
         "tags": ["SIMPEG"],
         "security": [
           {
@@ -708,144 +730,21 @@
             "appCode": []
           }
         ],
-        "parameters": [
-          {
-            "in": "query",
-            "name": "page",
-            "schema": { "type": "integer", "minimum": 1, "default": 1 }
-          },
-          {
-            "in": "query",
-            "name": "per_page",
-            "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 100 }
-          }
-        ],
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "Daftar master jabatan",
+            "description": "Daftar seluruh pegawai dengan jabatan aktif terbaru",
             "content": {
               "application/json": {
                 "example": {
                   "status": 200,
                   "message": "OK",
-                  "data": [
-                    {
-                      "kode_jabatan": "79",
-                      "nama_jabatan": "Kepala Kantor Wilayah",
-                      "nama_unit_kerja": "Area Kantor Wilayah",
-                      "level": "Kepala Kantor Wilayah",
-                      "lingkup": "KANWIL",
-                      "group_jabatan": "PE",
-                      "kuota": 4,
-                      "parent_kode_jabatan": "4",
-                      "id_jab": "1234",
-                      "id_peg": "102-119",
-                      "kode_unit": "000001",
-                      "nama_unit": "Nama Unit",
-                      "tmt_jabatan": "2026-01-01",
-                      "sampai_tgl": null,
-                      "status_jab": "Aktif",
-                      "assignment_updated_at": "2026-11-23T10:00:00+07:00"
-                    }
-                  ],
-                  "meta": { "page": 1, "per_page": 100, "total": 1, "total_pages": 1, "has_more": false, "updated_since": null }
+                  "data": [],
+                  "meta": { "total": 0 }
                 }
               }
             }
           },
-          "400": { "description": "Parameter pagination tidak valid atau updated_since tidak didukung untuk master jabatan" },
-          "401": { "description": "Header App dan X-App-Token wajib diisi" },
-          "403": { "description": "Aplikasi atau token tidak valid / tidak aktif" },
-          "503": { "description": "Data SIMPEG sementara tidak tersedia" }
-        }
-      }
-    },
-    "/api/simpeg/pegawai": {
-      "get": {
-        "summary": "Daftar master pegawai SIMPEG",
-        "description": "Mengembalikan ID pegawai, nama, status kepegawaian, kode status aktif sumber, dan updated_at. Filter updated_since memakai timestamp perubahan pegawai.",
-        "tags": ["SIMPEG"],
-        "security": [
-          {
-            "appTokenAuth": [],
-            "appCode": []
-          }
-        ],
-        "parameters": [
-          { "in": "query", "name": "page", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
-          { "in": "query", "name": "per_page", "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 100 } },
-          { "in": "query", "name": "updated_since", "schema": { "type": "string", "format": "date-time" }, "description": "ISO 8601; sertakan juga batas waktu terakhir yang sudah diproses agar perubahan dengan waktu sama tidak terlewat." }
-        ],
-        "responses": {
-          "200": {
-            "description": "Daftar pegawai",
-            "content": {
-              "application/json": {
-                "example": {
-                  "status": 200,
-                  "message": "OK",
-                  "data": [
-                    { "id_peg": "102-119", "nama": "Nama Pegawai", "status_pegawai": "Tetap", "status_aktif": "1", "updated_at": "2026-11-23T10:00:00+07:00" }
-                  ],
-                  "meta": { "page": 1, "per_page": 100, "total": 1, "total_pages": 1, "has_more": false, "updated_since": null }
-                }
-              }
-            }
-          },
-          "400": { "description": "Parameter pagination atau updated_since tidak valid" },
-          "401": { "description": "Header App dan X-App-Token wajib diisi" },
-          "403": { "description": "Aplikasi atau token tidak valid / tidak aktif" },
-          "503": { "description": "Data SIMPEG sementara tidak tersedia" }
-        }
-      }
-    },
-    "/api/simpeg/penempatan": {
-      "get": {
-        "summary": "Daftar penempatan jabatan SIMPEG",
-        "description": "Mengembalikan riwayat penempatan beserta unit, tanggal efektif, status, dan metadata jabatan. Filter updated_since memakai timestamp perubahan penempatan.",
-        "tags": ["SIMPEG"],
-        "security": [
-          {
-            "appTokenAuth": [],
-            "appCode": []
-          }
-        ],
-        "parameters": [
-          { "in": "query", "name": "page", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
-          { "in": "query", "name": "per_page", "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 100 } },
-          { "in": "query", "name": "updated_since", "schema": { "type": "string", "format": "date-time" }, "description": "ISO 8601; sertakan juga batas waktu terakhir yang sudah diproses agar perubahan dengan waktu sama tidak terlewat." }
-        ],
-        "responses": {
-          "200": {
-            "description": "Riwayat penempatan",
-            "content": {
-              "application/json": {
-                "example": {
-                  "status": 200,
-                  "message": "OK",
-                  "data": [
-                    {
-                      "id_jab": "1234",
-                      "id_peg": "102-119",
-                      "kode_jabatan": "79",
-                      "parent_kode_jabatan": "4",
-                      "nama_jabatan": "Kepala Kantor Wilayah",
-                      "level": "Kepala Kantor Wilayah",
-                      "group_jabatan": "PE",
-                      "kode_unit": "000001",
-                      "unit_kerja": "Nama Unit",
-                      "tmt_jabatan": "2026-01-01",
-                      "sampai_tgl": null,
-                      "status_jab": "Aktif",
-                      "updated_at": "2026-11-23T10:00:00+07:00"
-                    }
-                  ],
-                  "meta": { "page": 1, "per_page": 100, "total": 1, "total_pages": 1, "has_more": false, "updated_since": null }
-                }
-              }
-            }
-          },
-          "400": { "description": "Parameter pagination atau updated_since tidak valid" },
           "401": { "description": "Header App dan X-App-Token wajib diisi" },
           "403": { "description": "Aplikasi atau token tidak valid / tidak aktif" },
           "503": { "description": "Data SIMPEG sementara tidak tersedia" }

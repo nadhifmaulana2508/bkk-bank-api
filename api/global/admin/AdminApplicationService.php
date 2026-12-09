@@ -181,6 +181,61 @@ final class AdminApplicationService
     /**
      * @return array<string, mixed>
      */
+    public static function restoreToken(int $id, string $rawToken): array
+    {
+        if (strlen($rawToken) < 8 || strlen($rawToken) > 255 || trim($rawToken) !== $rawToken) {
+            throw new InvalidArgumentException('Masukkan token aktif yang valid tanpa spasi di awal atau akhir.');
+        }
+
+        $pdo = self::pdo();
+        $pdo->beginTransaction();
+        try {
+            $statement = $pdo->prepare(
+                'SELECT id, app_code, token_hash, is_active, expires_at
+                 FROM api_applications
+                 WHERE id = :id
+                 LIMIT 1
+                 FOR UPDATE'
+            );
+            $statement->execute(['id' => $id]);
+            $current = $statement->fetch();
+            if (!is_array($current)) {
+                throw new InvalidArgumentException('Aplikasi tidak ditemukan.');
+            }
+
+            $expiresAt = $current['expires_at'] !== null ? (string) $current['expires_at'] : null;
+            if ((int) $current['is_active'] !== 1 || ($expiresAt !== null && strtotime($expiresAt) <= time())) {
+                throw new InvalidArgumentException('Aplikasi tidak aktif atau sudah kedaluwarsa.');
+            }
+
+            $expectedHash = (string) $current['token_hash'];
+            if ($expectedHash === '' || !hash_equals($expectedHash, hash('sha256', $rawToken))) {
+                throw new InvalidArgumentException('Token tidak cocok dengan token aktif aplikasi ini. Tidak ada perubahan yang disimpan.');
+            }
+
+            $appCode = (string) $current['app_code'];
+            AppTokenVault::store($id, $appCode, $rawToken);
+            AdminAuditLogger::record($pdo, 'application.token_vault_restored', $id, [
+                'app_code' => $appCode,
+            ]);
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $exception;
+        }
+
+        return [
+            'application' => self::find($id),
+            'token' => $rawToken,
+            'token_saved' => true,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private static function summary(): array
     {
         $pdo = self::pdo();
