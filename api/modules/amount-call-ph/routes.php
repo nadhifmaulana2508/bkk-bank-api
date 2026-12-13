@@ -10,4 +10,9 @@ return static function (ApiRouter $router): void {
         [AmountCallPhController::class, 'index'],
         [[RequireAppMiddleware::class, 'handleRegisteredApplication']]
     );
+    $router->post(
+        '/rekap-ph/',
+        [AmountCallPhController::class, 'rekap'],
+        [[RequireAppMiddleware::class, 'handleRegisteredApplication']]
+    );
 };

@@ -78,6 +78,46 @@ Visitin dapat menyimpan hasil bulk berdasarkan kombinasi kode kantor dan kedua
 tanggal agar pencarian serta pagination tidak mengulang request dengan filter
 yang sama.
 
+## Rekap PH per kantor
+
+Endpoint ini menyediakan agregasi pokok, bunga, dan total untuk aplikasi lain
+yang perlu menampilkan nominatif ringkas PH per cabang.
+
+```http
+POST /rekap-ph/
+App: <kode_aplikasi_terdaftar>
+X-App-Token: <token aktif aplikasi dari Registry>
+Content-Type: application/json
+```
+
+Request memakai `closing_date`, `actual_date`, dan `kode_kantor` seperti
+`/amount-call-ph/`. Periode yang dijumlahkan adalah
+`tanggal_transaksi > closing_date` dan `tanggal_transaksi <= actual_date`.
+Backend pemanggil tetap harus membatasi kode kantor sesuai scope pengguna.
+
+```json
+{
+  "closing_date": "2026-11-30",
+  "actual_date": "2026-12-13",
+  "kode_kantor": ["001", "002"]
+}
+```
+
+| Field item | Isi |
+|---|---|
+| `kode_kantor` | Kode kantor yang diminta. |
+| `cabang` | Nama kantor dari master `kode_kantor`, atau `null` bila tidak ditemukan. |
+| `pokok` | Jumlah kolom `pokok` sebagai string desimal. |
+| `bunga` | Jumlah kolom `bunga` sebagai string desimal. |
+| `total` | Jumlah kolom `total` sebagai string desimal. |
+
+Nilai dijumlahkan dari kolom `pokok`, `bunga`, dan `total` di
+`dpk.transaksi_ph`. Nama `cabang` diambil dari master `kode_kantor`; bila
+kantor tidak ditemukan di master, nilainya `null`. Setiap kode kantor yang
+diminta tetap dikembalikan; tanpa transaksi pada rentang tersebut semua nilai
+nominalnya `"0.00"`. Envelope response tetap memakai `status`, `message`,
+dan `data`.
+
 ## Database dan performa
 
 Koneksi memakai konfigurasi `BANK_API_DPK_DB_*` dengan database default `dpk`;

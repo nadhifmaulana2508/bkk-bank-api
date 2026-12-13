@@ -926,6 +926,139 @@
         }
       }
     },
+    "/rekap-ph/": {
+      "post": {
+        "summary": "Rekap pokok, bunga, dan total PH per kantor",
+        "description": "Mengagregasi transaksi PH pada dpk.transaksi_ph per kantor untuk rentang tanggal yang diminta. Semua aplikasi aktif yang terdaftar di Registry dapat memanggil endpoint ini memakai App dan X-App-Token yang valid. Nilai pokok, bunga, dan total berupa string desimal agar presisi angka besar terjaga. Kantor yang diminta tetap dikembalikan dengan nilai 0.00 jika tidak memiliki transaksi; nama cabang null jika kode tidak ditemukan di master kode_kantor. Backend pemanggil harus membatasi kode kantor sesuai scope akses penggunanya.",
+        "tags": ["Visitin"],
+        "security": [
+          {
+            "appTokenAuth": [],
+            "appCode": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["closing_date", "actual_date", "kode_kantor"],
+                "properties": {
+                  "closing_date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-11-30",
+                    "description": "Batas bawah eksklusif tanggal transaksi."
+                  },
+                  "actual_date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-12-13",
+                    "description": "Batas atas inklusif tanggal transaksi."
+                  },
+                  "kode_kantor": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 5,
+                      "pattern": "^[A-Za-z0-9_-]+$"
+                    },
+                    "example": ["001", "002", "003"],
+                    "description": "Daftar kode kantor sesuai scope pengguna. Kirim string agar nol di depan tetap ada."
+                  }
+                }
+              },
+              "example": {
+                "closing_date": "2026-11-30",
+                "actual_date": "2026-12-13",
+                "kode_kantor": ["001", "002", "003"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rekap pokok, bunga, dan total per kantor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "closing_date": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "actual_date": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": ["kode_kantor", "cabang", "pokok", "bunga", "total"],
+                            "properties": {
+                              "kode_kantor": {
+                                "type": "string"
+                              },
+                              "cabang": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "pokok": {
+                                "type": "string",
+                                "description": "Jumlah pokok sebagai string desimal."
+                              },
+                              "bunga": {
+                                "type": "string",
+                                "description": "Jumlah bunga sebagai string desimal."
+                              },
+                              "total": {
+                                "type": "string",
+                                "description": "Jumlah total sebagai string desimal."
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Body, format tanggal, urutan tanggal, atau daftar kantor tidak valid"
+          },
+          "401": {
+            "description": "Header App atau X-App-Token belum dikirim"
+          },
+          "403": {
+            "description": "Aplikasi tidak terdaftar, tidak aktif, atau token aplikasi tidak valid"
+          },
+          "413": {
+            "description": "Ukuran request terlalu besar"
+          },
+          "503": {
+            "description": "Database DPK sedang tidak tersedia"
+          }
+        }
+      }
+    },
     "/api/v1/nora/credit-accounts": {
       "get": {
         "summary": "Cari rekening berdasarkan nomor rekening atau nama nasabah",

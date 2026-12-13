@@ -9,15 +9,7 @@ final class AmountCallPhController
 {
     public static function index(): void
     {
-        $input = jsonRequestBody();
-        $closingDate = self::dateField($input, 'closing_date');
-        $actualDate = self::dateField($input, 'actual_date');
-
-        if ($closingDate > $actualDate) {
-            sendResponse(400, 'closing_date tidak boleh setelah actual_date.');
-        }
-
-        $officeCodes = self::officeCodes($input['kode_kantor'] ?? null);
+        [$closingDate, $actualDate, $officeCodes] = self::requestFilters();
 
         try {
             $items = AmountCallPhService::summaries($closingDate, $actualDate, $officeCodes);
@@ -31,6 +23,38 @@ final class AmountCallPhController
             'actual_date' => $actualDate,
             'items' => $items,
         ]);
+    }
+
+    public static function rekap(): void
+    {
+        [$closingDate, $actualDate, $officeCodes] = self::requestFilters();
+
+        try {
+            $items = AmountCallPhService::branchSummaries($closingDate, $actualDate, $officeCodes);
+        } catch (Throwable $exception) {
+            error_log('[API] Rekap PH query failed: ' . $exception->getMessage());
+            sendResponse(503, 'Data rekap PH sedang tidak tersedia.');
+        }
+
+        sendResponse(200, 'OK', [
+            'closing_date' => $closingDate,
+            'actual_date' => $actualDate,
+            'items' => $items,
+        ]);
+    }
+
+    /** @return array{0:string,1:string,2:array<int,string>} */
+    private static function requestFilters(): array
+    {
+        $input = jsonRequestBody();
+        $closingDate = self::dateField($input, 'closing_date');
+        $actualDate = self::dateField($input, 'actual_date');
+
+        if ($closingDate > $actualDate) {
+            sendResponse(400, 'closing_date tidak boleh setelah actual_date.');
+        }
+
+        return [$closingDate, $actualDate, self::officeCodes($input['kode_kantor'] ?? null)];
     }
 
     /** @param array<string, mixed> $input */

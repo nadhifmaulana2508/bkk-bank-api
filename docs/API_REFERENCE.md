@@ -56,6 +56,7 @@ isi file langsung.
 | GET | `/api/simpeg/list-pegawai-aktif` | App + X-App-Token | Tanpa pagination | `kode_cabang`, `kode_kantor_detail`, `employee_id`, `full_name`, `branch_name`, `tgl_lahir`, `telp`, `email`, `unit_kerja`, `job_position`, `level`, `group_jabatan`; satu jabatan aktif terbaru per pegawai |
 | GET | `/api/simpeg/unit-kerja` | App + X-App-Token | Query: `page`, `per_page`, `updated_since` | `kode_unit`, `nama_unit`, `jenis_unit`, `kode_cabang`, `updated_at` |
 | POST | `/amount-call-ph/` | App terdaftar + X-App-Token valid | JSON: `closing_date`, `actual_date`, `kode_kantor[]` | `{ closing_date, actual_date, items[] }`; ringkasan `amount_call` dan `last_payment` per kantor/rekening dari `dpk.transaksi_ph` |
+| POST | `/rekap-ph/` | App terdaftar + X-App-Token valid | JSON: `closing_date`, `actual_date`, `kode_kantor[]` | `{ closing_date, actual_date, items[] }`; `kode_kantor`, `cabang`, `pokok`, `bunga`, `total` per kantor dari `dpk.transaksi_ph` |
 | GET | `/api/v1/nora/credit-accounts` | App token + Bearer JWT | Query: `query`, `branch_code`, `limit` | `account_id`, `account_number`, `customer_id`, `customer_name`, `marital_status`, `collateral_count`, `plafond`, `status_kredit`, `tgl_realisasi`, `tgl_jatuh_tempo`, `kolek`, `branch`, `selectable` |
 | GET | `/api/v1/nora/credit-accounts/{account_id}` | App token + Bearer JWT | Path: `account_id` | `account_id`, `account_number`, `collateral_count`, `collaterals` |
 | GET | `/api/v1/nora/credit-accounts/{account_id}/collaterals` | App token + Bearer JWT | Path: `account_id` | `collateral_id`, `collateral_code`, `type_code`, `type_name`, `description`, `legal_reference`, `value`, `account_id` |
@@ -73,6 +74,11 @@ Filter tanggalnya `tanggal_transaksi > closing_date` dan
 dari server-side. Mapping Korwil yang dipakai helper Visitin: `001`–`007` Semarang Raya,
 `008`–`014` Solo Raya, `015`–`021` Banyumas Raya, dan `022`–`028`
 Pekalongan Raya.
+
+Endpoint `/rekap-ph/` memakai rentang tanggal dan daftar kantor yang sama,
+lalu menjumlahkan kolom `pokok`, `bunga`, dan `total` per kantor. Nilai
+nominal dikembalikan sebagai string desimal; response juga menyertakan nama
+cabang dari master `kode_kantor`.
 
 Untuk field lengkap dan contoh nilai, gunakan bagian `Responses` pada endpoint
 yang sama di Swagger UI. Response list yang memakai pagination menyertakan

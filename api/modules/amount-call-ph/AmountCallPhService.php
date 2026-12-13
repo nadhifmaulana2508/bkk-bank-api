@@ -82,6 +82,72 @@ final class AmountCallPhService
         return $items;
     }
 
+    /**
+     * @param array<int, string> $officeCodes
+     * @return array<int, array{kode_kantor:string,cabang:?string,pokok:string,bunga:string,total:string}>
+     */
+    public static function branchSummaries(string $closingDate, string $actualDate, array $officeCodes): array
+    {
+        $codeParameters = [];
+        $officeParameters = [];
+        $parameters = [
+            'closing_date' => $closingDate,
+            'actual_date' => $actualDate,
+        ];
+
+        foreach ($officeCodes as $index => $officeCode) {
+            $parameterName = 'office_code_' . $index;
+            $codeParameters[] = ':' . $parameterName;
+            $parameters[$parameterName] = $officeCode;
+            $officeParameters[$parameterName] = $officeCode;
+        }
+
+        $statement = BankApiDatabase::dpk()->prepare('
+            SELECT
+                CAST(kode_kantor AS CHAR) AS kode_kantor,
+                CAST(COALESCE(SUM(pokok), 0) AS CHAR) AS pokok,
+                CAST(COALESCE(SUM(bunga), 0) AS CHAR) AS bunga,
+                CAST(COALESCE(SUM(total), 0) AS CHAR) AS total
+            FROM transaksi_ph
+            WHERE tanggal_transaksi > :closing_date
+              AND tanggal_transaksi <= :actual_date
+              AND kode_kantor IN (' . implode(', ', $codeParameters) . ')
+            GROUP BY kode_kantor
+        ');
+        $statement->execute($parameters);
+
+        $amountsByOffice = [];
+        foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $amountsByOffice[(string) $row['kode_kantor']] = $row;
+        }
+
+        $branchStatement = BankApiDatabase::branch()->prepare(
+            'SELECT CAST(kode_kantor AS CHAR) AS kode_kantor, nama_kantor
+             FROM kode_kantor
+             WHERE kode_kantor IN (' . implode(', ', $codeParameters) . ')'
+        );
+        $branchStatement->execute($officeParameters);
+
+        $branchesByOffice = [];
+        foreach ($branchStatement->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $branchesByOffice[(string) $row['kode_kantor']] = (string) $row['nama_kantor'];
+        }
+
+        $items = [];
+        foreach ($officeCodes as $officeCode) {
+            $amounts = $amountsByOffice[$officeCode] ?? [];
+            $items[] = [
+                'kode_kantor' => $officeCode,
+                'cabang' => $branchesByOffice[$officeCode] ?? null,
+                'pokok' => self::decimalAmount($amounts['pokok'] ?? '0'),
+                'bunga' => self::decimalAmount($amounts['bunga'] ?? '0'),
+                'total' => self::decimalAmount($amounts['total'] ?? '0'),
+            ];
+        }
+
+        return $items;
+    }
+
     /** Preserve the exact integer returned by SUM without converting it to float. */
     private static function decimalAmount($value): string
     {

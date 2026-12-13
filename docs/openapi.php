@@ -63,7 +63,7 @@ $spec['info']['description'] = $group === 'global'
     : ($group === 'nora'
         ? 'Dokumentasi endpoint NORA untuk pencarian rekening, detail kredit, agunan, dan master cabang.'
         : ($group === 'visitin'
-            ? 'Dokumentasi endpoint Amount Call dan pembayaran terakhir PH; setiap aplikasi aktif yang terdaftar dapat memanggilnya.'
+        ? 'Dokumentasi endpoint Amount Call, pembayaran terakhir, dan rekap PH; setiap aplikasi aktif yang terdaftar dapat memanggilnya.'
             : ($group === 'monbis'
                 ? 'Dokumentasi endpoint Monbis.'
                 : 'Dokumentasi endpoint SIMPEG untuk data pegawai dan AO.')));
