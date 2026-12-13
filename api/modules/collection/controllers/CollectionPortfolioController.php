@@ -85,7 +85,7 @@ final class CollectionPortfolioController
     private static function segment(): string
     {
         $segment = strtoupper((string) ApiRequest::route('segment'));
-        if (!in_array($segment, ['SC', 'FE', 'BE'], true)) {
+        if (!in_array($segment, ['ALL', 'SC', 'FE', 'BE'], true)) {
             sendResponse(404, 'Segment Collection tidak tersedia.');
         }
 

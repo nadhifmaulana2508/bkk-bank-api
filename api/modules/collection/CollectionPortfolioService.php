@@ -24,13 +24,14 @@ final class CollectionPortfolioService
      */
     public static function search(string $segment, array $profile, array $filters): array
     {
-        if (!in_array($segment, ['SC', 'FE', 'BE'], true)) {
+        if (!in_array($segment, ['ALL', 'SC', 'FE', 'BE'], true)) {
             sendResponse(404, 'Segment Collection tidak tersedia.');
         }
 
         $employeeId = $profile['employee_id'];
         $branchCode = $profile['branch_code'];
-        $aoKreditOnly = $segment === 'SC' && self::normalizedJobPosition($profile['job_position']) === 'ao_kredit';
+        $aoKreditOnly = in_array($segment, ['SC', 'ALL'], true)
+            && self::normalizedJobPosition($profile['job_position']) === 'ao_kredit';
         $positionText = self::normalizedJobPosition($profile['job_position'] . ' ' . $profile['level']);
         $isHeadOffice = $profile['unit_level'] === 'KP' || str_contains($positionText, 'pusat');
         $isKorwil = $profile['unit_level'] === 'KW' || str_contains($positionText, 'korwil');
@@ -126,6 +127,8 @@ final class CollectionPortfolioService
                 nama_nasabah,
                 ao_id_peg AS kode_ao,
                 nama_ao,
+                ao_kredit_aktif,
+                kode_group2,
                 hari_menunggak_closing,
                 hari_menunggak_actual,
                 CAST(nominal_closing AS CHAR) AS nominal_closing,
@@ -167,19 +170,32 @@ final class CollectionPortfolioService
         $listStatement->bindValue(':result_offset', $offset, PDO::PARAM_INT);
         $listStatement->execute();
 
+        $rows = $listStatement->fetchAll(PDO::FETCH_ASSOC);
         $items = [];
-        foreach ($listStatement->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        foreach ($rows as $row) {
             $actualFound = (int) $row['actual_present'] === 1;
             $closingFound = (int) $row['closing_present'] === 1;
             $actualRecordFound = (int) $row['actual_record_present'] === 1;
             $closingRecordFound = (int) $row['closing_record_present'] === 1;
+            $aoId = $row['kode_ao'] !== null ? (string) $row['kode_ao'] : null;
+            $isAoKreditRecord = $segment === 'SC'
+                || ($segment === 'ALL' && (string) $row['segment'] === 'SC');
+            $requiresCleansing = $isAoKreditRecord
+                && (int) $row['ao_kredit_aktif'] !== 1;
             $items[] = [
+                'segment' => (string) $row['segment'],
                 'kode_kantor' => (string) $row['kode_kantor'],
                 'nama_kantor' => $row['nama_kantor'] !== null ? (string) $row['nama_kantor'] : null,
                 'no_rekening' => (string) $row['no_rekening'],
                 'nama_nasabah' => (string) $row['nama_nasabah'],
-                'kode_ao' => $row['kode_ao'] !== null ? (string) $row['kode_ao'] : null,
+                'kode_ao' => $aoId,
                 'nama_ao' => $row['nama_ao'] !== null ? (string) $row['nama_ao'] : null,
+                'job_position_ao' => null,
+                'kode_group2' => $row['kode_group2'] !== null ? (string) $row['kode_group2'] : null,
+                'wajib_cleansing' => $isAoKreditRecord ? $requiresCleansing : null,
+                'keterangan_cleansing' => !$requiresCleansing
+                    ? null
+                    : 'Wajib cleansing: kode_group2 tidak memiliki mapping AO Kredit aktif (status=1).',
                 'hari_menunggak_closing' => $row['hari_menunggak_closing'] !== null
                     ? (int) $row['hari_menunggak_closing'] : null,
                 'nominal_closing' => $closingFound ? self::decimalAmount($row['nominal_closing']) : null,
@@ -323,7 +339,8 @@ final class CollectionPortfolioService
     ): array
     {
         $basis = $filters['hitung_berdasarkan'] === 'saldo_bank' ? 'saldo_bank' : 'baki_debet';
-        $portfolioOfficePlaceholders = [];
+        $closingOfficePlaceholders = [];
+        $actualOfficePlaceholders = [];
         $transactionOfficePlaceholders = [];
         $parameters = [
             'closing_date' => $filters['closing_date'],
@@ -333,17 +350,24 @@ final class CollectionPortfolioService
             'obligation_snapshot_date' => $obligationSnapshotDate,
         ];
         foreach ($scope['office_codes'] as $index => $officeCode) {
-            $portfolioPlaceholder = 'scope_office_' . $index;
+            if (in_array($segment, ['SC', 'ALL'], true)) {
+                $closingPlaceholder = 'closing_scope_office_' . $index;
+                $closingOfficePlaceholders[] = ':' . $closingPlaceholder;
+                $parameters[$closingPlaceholder] = $officeCode;
+            }
+            if (in_array($segment, ['FE', 'BE', 'ALL'], true)) {
+                $actualPlaceholder = 'actual_scope_office_' . $index;
+                $actualOfficePlaceholders[] = ':' . $actualPlaceholder;
+                $parameters[$actualPlaceholder] = $officeCode;
+            }
             $transactionPlaceholder = 'transaction_office_' . $index;
-            $portfolioOfficePlaceholders[] = ':' . $portfolioPlaceholder;
             $transactionOfficePlaceholders[] = ':' . $transactionPlaceholder;
-            $parameters[$portfolioPlaceholder] = $officeCode;
             $parameters[$transactionPlaceholder] = $officeCode;
         }
-        $portfolioOfficeCondition = 'LPAD(CAST(%s.kode_cabang AS CHAR), 3, \'0\') IN ('
-            . implode(', ', $portfolioOfficePlaceholders) . ')';
-        $closingOfficeCondition = sprintf($portfolioOfficeCondition, 'c');
-        $actualOfficeCondition = sprintf($portfolioOfficeCondition, 'a');
+        $closingOfficeCondition = 'LPAD(CAST(c.kode_cabang AS CHAR), 3, \'0\') IN ('
+            . implode(', ', $closingOfficePlaceholders) . ')';
+        $actualOfficeCondition = 'LPAD(CAST(a.kode_cabang AS CHAR), 3, \'0\') IN ('
+            . implode(', ', $actualOfficePlaceholders) . ')';
         $transactionOfficeCondition = 'LPAD(CAST(kode_kantor AS CHAR), 3, \'0\') IN ('
             . implode(', ', $transactionOfficePlaceholders) . ')';
 
@@ -396,7 +420,8 @@ final class CollectionPortfolioService
                             ORDER BY status DESC, id DESC
                         ) AS urutan
                     FROM ao_kredit
-                    WHERE NULLIF(TRIM(kode_group2), \'\') IS NOT NULL
+                    WHERE status = 1
+                      AND NULLIF(TRIM(kode_group2), \'\') IS NOT NULL
                 ),
                 ao_master AS (
                     SELECT kode_kantor, kode_group2, id_peg, nama_ao
@@ -433,8 +458,10 @@ final class CollectionPortfolioService
                         kk.nama_kantor,
                         c.no_rekening,
                         COALESCE(NULLIF(a.nama_nasabah, \'\'), c.nama_nasabah) AS nama_nasabah,
-                        ao.id_peg AS ao_id_peg,
+                        NULLIF(TRIM(ao.id_peg), \'\') AS ao_id_peg,
                         ao.nama_ao,
+                        CASE WHEN ao.kode_group2 IS NULL THEN 0 ELSE 1 END AS ao_kredit_aktif,
+                        COALESCE(a.kode_group2, c.kode_group2) AS kode_group2,
                         a.kode_group1,
                         kh.deskripsi_group1 AS nama_kankas,
                         a.tgl_jatuh_tempo,
@@ -476,7 +503,7 @@ final class CollectionPortfolioService
                       AND COALESCE(c.baki_debet, 0) > 0' . $scopeCondition . '
                 )
             ';
-        } else {
+        } elseif (in_array($segment, ['FE', 'BE'], true)) {
             $field = $segment === 'FE' ? 'ao_fe_id_peg' : 'ao_be_id_peg';
             $nameField = $segment === 'FE' ? 'ao_fe_nama' : 'ao_be_nama';
             $remedialMapCte = '
@@ -520,6 +547,8 @@ final class CollectionPortfolioService
                         a.nama_nasabah,
                         m.ao_id_peg,
                         m.nama_ao,
+                        0 AS ao_kredit_aktif,
+                        a.kode_group2 AS kode_group2,
                         a.kode_group1,
                         kh.deskripsi_group1 AS nama_kankas,
                         a.tgl_jatuh_tempo,
@@ -561,6 +590,149 @@ final class CollectionPortfolioService
                       AND COALESCE(a.baki_debet, 0) > 0
                 )
             ';
+        } else {
+            $parameters['all_closing_candidate_date'] = $filters['closing_date'];
+            $parameters['all_actual_candidate_date'] = $filters['actual_date'];
+            $aoCte = '
+                ao_ranked AS (
+                    SELECT
+                        LPAD(CAST(kode_kantor AS CHAR), 3, \'0\') AS kode_kantor,
+                        TRIM(kode_group2) AS kode_group2,
+                        NULLIF(TRIM(id_peg), \'\') AS id_peg,
+                        NULLIF(TRIM(nama_ao), \'\') AS nama_ao,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY LPAD(CAST(kode_kantor AS CHAR), 3, \'0\'), TRIM(kode_group2)
+                            ORDER BY status DESC, id DESC
+                        ) AS urutan
+                    FROM ao_kredit
+                    WHERE status = 1
+                      AND NULLIF(TRIM(kode_group2), \'\') IS NOT NULL
+                ),
+                ao_master AS (
+                    SELECT kode_kantor, kode_group2, id_peg, nama_ao
+                    FROM ao_ranked
+                    WHERE urutan = 1
+                ),
+            ';
+            $remedialMapCte = '
+                remedial_map AS (
+                    SELECT
+                        LPAD(CAST(kode_kantor AS CHAR), 3, \'0\') AS kode_kantor,
+                        TRIM(no_rekening) AS no_rekening,
+                        MAX(NULLIF(TRIM(ao_fe_id_peg), \'\')) AS ao_fe_id_peg,
+                        MAX(NULLIF(TRIM(ao_be_id_peg), \'\')) AS ao_be_id_peg,
+                        MAX(NULLIF(TRIM(ao_fe_nama), \'\')) AS ao_fe_nama,
+                        MAX(NULLIF(TRIM(ao_be_nama), \'\')) AS ao_be_nama
+                    FROM mapping_ao_remedial
+                    GROUP BY LPAD(CAST(kode_kantor AS CHAR), 3, \'0\'), TRIM(no_rekening)
+                ),
+            ';
+            $closingCandidateOfficeCondition = 'LPAD(CAST(c0.kode_cabang AS CHAR), 3, \'0\') IN ('
+                . implode(', ', $closingOfficePlaceholders) . ')';
+            $actualCandidateOfficeCondition = 'LPAD(CAST(a0.kode_cabang AS CHAR), 3, \'0\') IN ('
+                . implode(', ', $actualOfficePlaceholders) . ')';
+            $cte = 'WITH ' . $aoCte . $transactionsCte . $obligationCte . $remedialMapCte . '
+                all_candidates AS (
+                    SELECT
+                        LPAD(CAST(c0.kode_cabang AS CHAR), 3, \'0\') AS kode_kantor,
+                        TRIM(c0.no_rekening) AS no_rekening
+                    FROM nominatif c0
+                    WHERE c0.created = :all_closing_candidate_date
+                      AND ' . $closingCandidateOfficeCondition . '
+                      AND COALESCE(c0.hari_menunggak, 0) BETWEEN 0 AND 30
+                      AND COALESCE(c0.baki_debet, 0) > 0
+                    UNION
+                    SELECT
+                        LPAD(CAST(a0.kode_cabang AS CHAR), 3, \'0\') AS kode_kantor,
+                        TRIM(a0.no_rekening) AS no_rekening
+                    FROM nominatif a0
+                    WHERE a0.created = :all_actual_candidate_date
+                      AND ' . $actualCandidateOfficeCondition . '
+                      AND COALESCE(a0.hari_menunggak, 0) > 30
+                      AND COALESCE(a0.baki_debet, 0) > 0
+                ),
+                portfolio AS (
+                    SELECT DISTINCT
+                        CASE
+                            WHEN COALESCE(a.hari_menunggak, 0) > 180 THEN \'BE\'
+                            WHEN COALESCE(a.hari_menunggak, 0) > 30 THEN \'FE\'
+                            ELSE \'SC\'
+                        END AS segment,
+                        all_candidates.kode_kantor,
+                        kk.nama_kantor,
+                        COALESCE(a.no_rekening, c.no_rekening) AS no_rekening,
+                        COALESCE(NULLIF(a.nama_nasabah, \'\'), c.nama_nasabah) AS nama_nasabah,
+                        CASE
+                            WHEN COALESCE(a.hari_menunggak, 0) > 180 THEN m.ao_be_id_peg
+                            WHEN COALESCE(a.hari_menunggak, 0) > 30 THEN m.ao_fe_id_peg
+                            ELSE NULLIF(TRIM(ao.id_peg), \'\')
+                        END AS ao_id_peg,
+                        CASE
+                            WHEN COALESCE(a.hari_menunggak, 0) > 180 THEN m.ao_be_nama
+                            WHEN COALESCE(a.hari_menunggak, 0) > 30 THEN m.ao_fe_nama
+                            ELSE ao.nama_ao
+                        END AS nama_ao,
+                        CASE WHEN ao.kode_group2 IS NULL THEN 0 ELSE 1 END AS ao_kredit_aktif,
+                        COALESCE(a.kode_group2, c.kode_group2) AS kode_group2,
+                        a.kode_group1,
+                        kh.deskripsi_group1 AS nama_kankas,
+                        a.tgl_jatuh_tempo,
+                        a.va_mandiri,
+                        a.va_permata,
+                        a.kolektibilitas,
+                        a.nilai_ckpn,
+                        a.tunggakan_pokok,
+                        a.tunggakan_bunga,
+                        a.hari_menunggak_pokok,
+                        a.hari_menunggak_bunga,
+                        a.alamat,
+                        pa.kewajiban_angsuran_pokok,
+                        pa.kewajiban_angsuran_bunga,
+                        CASE WHEN pa.no_rekening IS NULL THEN 0 ELSE 1 END AS obligation_present,
+                        c.hari_menunggak AS hari_menunggak_closing,
+                        a.hari_menunggak AS hari_menunggak_actual,
+                        ' . $nominalClosing . ' AS nominal_closing,
+                        ' . $nominalActual . ' AS nominal_actual,
+                        COALESCE(tx.angsuran_pokok, 0) AS angsuran_pokok_periode,
+                        COALESCE(tx.angsuran_bunga, 0) AS angsuran_bunga_periode,
+                        COALESCE(tx.angsuran_denda, 0) AS angsuran_denda_periode,
+                        COALESCE(tx.diskon_bunga, 0) AS diskon_bunga_periode,
+                        COALESCE(tx.angsuran_pokok, 0) + COALESCE(tx.angsuran_bunga, 0)
+                            - COALESCE(tx.diskon_bunga, 0) AS total_transaksi_kredit,
+                        CASE
+                            WHEN COALESCE(tx.angsuran_pokok, 0) + COALESCE(tx.angsuran_bunga, 0)
+                                + COALESCE(tx.angsuran_denda, 0) > 0
+                            THEN \'SUDAH_BAYAR\' ELSE \'BELUM_BAYAR\'
+                        END AS status_pembayaran,
+                        CASE WHEN c.no_rekening IS NULL OR c.' . $basis . ' IS NULL THEN 0 ELSE 1 END AS closing_present,
+                        CASE WHEN a.no_rekening IS NULL OR a.' . $basis . ' IS NULL THEN 0 ELSE 1 END AS actual_present,
+                        CASE WHEN c.no_rekening IS NULL THEN 0 ELSE 1 END AS closing_record_present,
+                        CASE WHEN a.no_rekening IS NULL THEN 0 ELSE 1 END AS actual_record_present
+                    FROM all_candidates
+                    LEFT JOIN nominatif c
+                        ON c.created = :closing_date
+                       AND LPAD(CAST(c.kode_cabang AS CHAR), 3, \'0\') = all_candidates.kode_kantor
+                       AND TRIM(c.no_rekening) = all_candidates.no_rekening
+                    LEFT JOIN nominatif a
+                        ON a.created = :actual_date
+                       AND LPAD(CAST(a.kode_cabang AS CHAR), 3, \'0\') = all_candidates.kode_kantor
+                       AND TRIM(a.no_rekening) = all_candidates.no_rekening
+                    LEFT JOIN ao_master ao
+                        ON ao.kode_kantor = all_candidates.kode_kantor
+                       AND ao.kode_group2 = TRIM(COALESCE(a.kode_group2, c.kode_group2))
+                    LEFT JOIN remedial_map m
+                        ON m.kode_kantor = all_candidates.kode_kantor
+                       AND m.no_rekening = all_candidates.no_rekening
+                    LEFT JOIN kankas kh ON TRIM(kh.kode_group1) = TRIM(a.kode_group1)
+                    LEFT JOIN proyeksi_angsuran pa
+                        ON pa.no_rekening = all_candidates.no_rekening
+                    LEFT JOIN transactions_period tx
+                        ON tx.kode_kantor = all_candidates.kode_kantor
+                       AND tx.no_rekening = all_candidates.no_rekening
+                    LEFT JOIN kode_kantor kk
+                        ON LPAD(CAST(kk.kode_kantor AS CHAR), 3, \'0\') = all_candidates.kode_kantor
+                )
+            ';
         }
 
         $where = ['1 = 1'];
@@ -571,6 +743,10 @@ final class CollectionPortfolioService
         if ($filters['kode_ao'] !== null) {
             $where[] = 'ao_id_peg = :filter_kode_ao';
             $parameters['filter_kode_ao'] = $filters['kode_ao'];
+        }
+        if ($scope['ao_group_only'] && $segment === 'ALL') {
+            $where[] = 'kode_group2 = :filter_group_code';
+            $parameters['filter_group_code'] = $profile['employee_id'];
         }
         if ($filters['status_pembayaran'] !== null) {
             $where[] = 'status_pembayaran = :filter_status_pembayaran';

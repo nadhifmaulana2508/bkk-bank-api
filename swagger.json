@@ -787,6 +787,47 @@
         }
       }
     },
+    "/api/simpeg/list-pegawai-aktif/cabang": {
+      "get": {
+        "summary": "Daftar pegawai aktif dengan filter cabang",
+        "description": "Endpoint baru untuk mengambil nominatif pegawai dengan jabatan aktif terbaru. Query kode_cabang menerima 'all' atau kode cabang numerik; kode 1–2 digit dinormalisasi menjadi 3 digit. Default all. Tidak memakai pagination. Header App dan X-App-Token wajib.",
+        "tags": ["SIMPEG"],
+        "security": [
+          {
+            "appTokenAuth": [],
+            "appCode": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kode_cabang",
+            "required": false,
+            "schema": {"type": "string", "default": "all", "example": "018"},
+            "description": "'all' untuk seluruh cabang atau kode cabang, misalnya 018."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar pegawai aktif sesuai cabang",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 200,
+                  "message": "OK",
+                  "data": [],
+                  "meta": {"total": 0, "kode_cabang": "all"}
+                }
+              }
+            }
+          },
+          "400": {"description": "kode_cabang harus all atau kode numerik 1–3 digit"},
+          "401": {"description": "Header App dan X-App-Token wajib diisi"},
+          "403": {"description": "Aplikasi atau token tidak valid / tidak aktif"},
+          "503": {"description": "Data SIMPEG sementara tidak tersedia"}
+        }
+      }
+    },
     "/api/simpeg/unit-kerja": {
       "get": {
         "summary": "Daftar unit kerja SIMPEG",
@@ -1061,8 +1102,8 @@
     },
     "/api/v1/visitin/collection/{segment}/debiturs": {
       "get": {
-        "summary": "Daftar debitur Collection BE, FE, atau SC",
-        "description": "Membentuk cohort sesuai segment dan snapshot tanggal. DPD SC memakai closing 0–30 inklusif; FE memakai DPD actual >30 (termasuk rekening BE); BE memakai DPD actual >180. Semua segment saat ini mensyaratkan baki_debet positif. Nominal item dan rekap dapat memakai hitung_berdasarkan=baki_debet atau saldo_bank. Kolektibilitas, CKPN, tunggakan, DPD pokok/bunga, alamat, kode_group1, dan tgl_jatuh_tempo diambil dari snapshot actual; kode_group1 dijelaskan oleh tabel kankas. Kewajiban pokok/bunga diambil dari nominatif_proyeksi_va untuk tanggal akhir bulan dari actual_date dan dijoin berdasarkan no_rekening. Transaksi dijumlahkan per kantor dan rekening dengan tgl_trans > closing_date dan <= actual_date; total_transaksi_kredit = angsuran_pokok + angsuran_bunga - diskon_bunga. Filter status_pembayaran juga memakai rentang tersebut: SUDAH_BAYAR bila angsuran pokok, bunga, atau denda positif; selain itu BELUM_BAYAR. Scope berasal dari profil SIMPEG di server: AO Kredit pada segment SC dibatasi ke kode_group2 miliknya; Pusat (level KP) mendapat kode kantor 001–028; Korwil (level KW) mendapat tujuh kantor di wilayahnya berdasarkan mapping Semarang Raya 001–007, Solo Raya 008–014, Banyumas Raya 015–021, dan Pekalongan Raya 022–028; jabatan lainnya dibatasi ke cabangnya. Filter kantor hanya dapat mempersempit scope ini.",
+        "summary": "Daftar debitur Collection BE, FE, SC, atau ALL",
+        "description": "Membentuk cohort sesuai segment dan snapshot tanggal. DPD SC memakai closing 0–30 inklusif; FE memakai DPD actual >30 (termasuk rekening BE); BE memakai DPD actual >180. ALL menggabungkan cohort SC dan FE/BE tanpa duplikasi pasangan kantor+rekening; label item ALL membagi DPD actual >180 sebagai BE, >30–180 sebagai FE, dan sisanya dari cohort SC sebagai SC. Semua cohort mensyaratkan baki_debet positif. Nominal item dan rekap dapat memakai hitung_berdasarkan=baki_debet atau saldo_bank. Kolektibilitas, CKPN, tunggakan, DPD pokok/bunga, alamat, kode_group1, kode_group2, dan tgl_jatuh_tempo diambil dari snapshot. AO Kredit dijoin langsung dari dpk.ao_kredit yang status=1 dengan kode_kantor dan kode_group2; kode_ao berasal dari id_peg dan nama_ao dari nama_ao tabel tersebut. Lookup jabatan SIMPEG sementara dimatikan untuk mengurangi waktu response; job_position_ao bernilai null. Item SC/SC dalam ALL diberi wajib_cleansing jika tidak memiliki mapping AO Kredit aktif status=1. Kewajiban pokok/bunga diambil dari nominatif_proyeksi_va untuk tanggal akhir bulan dari actual_date. Transaksi dijumlahkan per kantor dan rekening dengan tgl_trans > closing_date dan <= actual_date; total_transaksi_kredit = angsuran_pokok + angsuran_bunga - diskon_bunga. Filter pembayaran memakai rentang yang sama. Scope berasal dari profil SIMPEG server-side: AO Kredit pada SC/ALL dibatasi ke kode_group2 miliknya; Pusat mendapat kode kantor 001–028; Korwil mendapat tujuh kantor sesuai mapping wilayah; jabatan lain dibatasi ke cabangnya.",
         "tags": ["Visitin"],
         "security": [
           {
@@ -1078,9 +1119,9 @@
             "required": true,
             "schema": {
               "type": "string",
-              "enum": ["BE", "FE", "SC"]
+              "enum": ["ALL", "BE", "FE", "SC"]
             },
-            "description": "BE: DPD actual >180; FE: DPD actual >30, termasuk BE; SC: DPD closing 0–30."
+            "description": "ALL: gabungan cohort unik SC, FE, dan BE. BE: DPD actual >180; FE: DPD actual >30, termasuk BE; SC: DPD closing 0–30."
           },
           {
             "in": "query",
@@ -1187,7 +1228,7 @@
                     "data": {
                       "type": "object",
                       "properties": {
-                        "segment": {"type": "string", "enum": ["BE", "FE", "SC"]},
+                        "segment": {"type": "string", "enum": ["ALL", "BE", "FE", "SC"]},
                         "closing_date": {"type": "string", "format": "date"},
                         "actual_date": {"type": "string", "format": "date"},
                         "kewajiban_snapshot_date": {"type": "string", "format": "date", "description": "Tanggal akhir bulan dari actual_date yang dicari di nominatif_proyeksi_va."},
@@ -1224,12 +1265,17 @@
                           "items": {
                             "type": "object",
                             "properties": {
+                              "segment": {"type": "string", "enum": ["BE", "FE", "SC"], "description": "Label item; pada filter ALL, BE/FE eksklusif dan rekening cohort closing yang lain berlabel SC."},
                               "kode_kantor": {"type": "string"},
                               "nama_kantor": {"type": "string", "nullable": true},
                               "no_rekening": {"type": "string"},
                               "nama_nasabah": {"type": "string"},
                               "kode_ao": {"type": "string", "nullable": true},
                               "nama_ao": {"type": "string", "nullable": true},
+                              "job_position_ao": {"type": "string", "nullable": true},
+                              "kode_group2": {"type": "string", "nullable": true},
+                              "wajib_cleansing": {"type": "boolean", "nullable": true},
+                              "keterangan_cleansing": {"type": "string", "nullable": true},
                               "hari_menunggak_closing": {"type": "integer", "nullable": true},
                               "nominal_closing": {"type": "string", "nullable": true},
                               "hari_menunggak_actual": {"type": "integer", "nullable": true},
@@ -1287,7 +1333,7 @@
     "/api/v1/visitin/collection/{segment}/debiturs/{kode_kantor}/{no_rekening}": {
       "get": {
         "summary": "Detail perbandingan snapshot satu debitur",
-        "description": "Mengembalikan satu rekening dalam scope profil pegawai: AO Kredit pada SC dibatasi ke group miliknya; Pusat mendapat kantor 001–028; Korwil mendapat tujuh kantor sesuai wilayah; jabatan lainnya dibatasi ke cabang profilnya. Kode kantor yang diminta harus tetap ada di scope tersebut. Field kolektibilitas, CKPN, tunggakan, DPD pokok/bunga, alamat, kode_group1, dan tgl_jatuh_tempo memakai snapshot actual. Kewajiban pokok/bunga diambil dari nominatif_proyeksi_va pada tanggal akhir bulan actual_date; jika baris proyeksi tidak ada, nilainya null. Nama Kankas dijoin melalui kode_group1. Transaksi menggunakan rentang tgl_trans > closing_date dan <= actual_date, dengan total = angsuran_pokok + angsuran_bunga - diskon_bunga.",
+        "description": "Mengembalikan satu rekening dalam scope profil pegawai. Segment ALL menggabungkan cohort SC, FE, dan BE tanpa duplikasi. AO Kredit dijoin langsung dari dpk.ao_kredit status=1 menggunakan kode_kantor dan kode_group2; response menampilkan id_peg sebagai kode_ao dan nama_ao dari tabel tersebut. Lookup jabatan SIMPEG sementara dimatikan sehingga job_position_ao bernilai null. Item SC/SC dalam ALL wajib_cleansing jika tidak mempunyai mapping AO Kredit aktif. Kode kantor harus tetap ada dalam scope profil. Transaksi menggunakan rentang tgl_trans > closing_date dan <= actual_date.",
         "tags": ["Visitin"],
         "security": [
           {
@@ -1301,7 +1347,7 @@
             "in": "path",
             "name": "segment",
             "required": true,
-            "schema": {"type": "string", "enum": ["BE", "FE", "SC"]}
+            "schema": {"type": "string", "enum": ["ALL", "BE", "FE", "SC"]}
           },
           {
             "in": "path",
@@ -1363,6 +1409,11 @@
                         "item": {
                           "type": "object",
                           "properties": {
+                            "segment": {"type": "string", "enum": ["BE", "FE", "SC"]},
+                            "kode_group2": {"type": "string", "nullable": true},
+                            "job_position_ao": {"type": "string", "nullable": true},
+                            "wajib_cleansing": {"type": "boolean", "nullable": true},
+                            "keterangan_cleansing": {"type": "string", "nullable": true},
                             "kode_group1": {"type": "string", "nullable": true},
                             "nama_kankas": {"type": "string", "nullable": true},
                             "tgl_jatuh_tempo": {"type": "string", "format": "date", "nullable": true},

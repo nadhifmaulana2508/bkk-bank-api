@@ -54,6 +54,7 @@ isi file langsung.
 | GET | `/api/simpeg/pegawai/search` | App + X-App-Token | Query: `id_peg` atau `nama` | Array: `employee_id`, `full_name`, `kode`, `job_position`, `unit_kerja` |
 | POST | `/api/simpeg/pegawai/status` | App + X-App-Token | JSON: `id_peg`, `status` | `status`, `can_login`, `login_scope` |
 | GET | `/api/simpeg/list-pegawai-aktif` | App + X-App-Token | Tanpa pagination | `kode_cabang`, `kode_kantor_detail`, `employee_id`, `full_name`, `branch_name`, `tgl_lahir`, `telp`, `email`, `unit_kerja`, `job_position`, `level`, `group_jabatan`; satu jabatan aktif terbaru per pegawai |
+| GET | `/api/simpeg/list-pegawai-aktif/cabang` | App + X-App-Token | Query `kode_cabang=all` (default) atau kode cabang seperti `018` | Data nominatif aktif sesuai cabang; `meta.kode_cabang` menunjukkan filter |
 | GET | `/api/simpeg/unit-kerja` | App + X-App-Token | Query: `page`, `per_page`, `updated_since` | `kode_unit`, `nama_unit`, `jenis_unit`, `kode_cabang`, `updated_at` |
 | POST | `/amount-call-ph/` | App terdaftar + X-App-Token valid | JSON: `closing_date`, `actual_date`, `kode_kantor[]` | `{ closing_date, actual_date, items[] }`; ringkasan `amount_call` dan `last_payment` per kantor/rekening dari `dpk.transaksi_ph` |
 | POST | `/rekap-ph/` | App terdaftar + X-App-Token valid | JSON: `closing_date`, `actual_date`, `kode_kantor[]` | `{ closing_date, actual_date, items[] }`; `kode_kantor`, `cabang`, `pokok`, `bunga`, `total` per kantor dari `dpk.transaksi_ph` |

@@ -37,6 +37,36 @@ final class DirectoryController
         sendResponse(200, 'OK', $result['items'], $result['meta']);
     }
 
+    public static function activeEmployeeNominativeByBranch(): void
+    {
+        $branchParameter = $_GET['kode_cabang'] ?? 'all';
+        if (!is_string($branchParameter)) {
+            sendResponse(400, 'Parameter kode_cabang harus berupa all atau kode cabang numerik.');
+        }
+
+        $branchParameter = strtolower(trim($branchParameter));
+        if ($branchParameter === 'all') {
+            $branchCode = null;
+            $responseBranch = 'all';
+        } elseif (preg_match('/^\d{1,3}$/D', $branchParameter) === 1) {
+            $branchCode = str_pad($branchParameter, 3, '0', STR_PAD_LEFT);
+            $responseBranch = $branchCode;
+        } else {
+            sendResponse(400, 'Parameter kode_cabang harus berupa all atau kode cabang 1 sampai 3 digit.');
+        }
+
+        try {
+            $result = DirectoryService::activeEmployeeNominative($branchCode);
+        } catch (Throwable $exception) {
+            error_log('[API] SIMPEG active employee branch query failed: ' . $exception->getMessage());
+            sendResponse(503, 'Data direktori SIMPEG sedang tidak tersedia.');
+        }
+
+        $meta = $result['meta'];
+        $meta['kode_cabang'] = $responseBranch;
+        sendResponse(200, 'OK', $result['items'], $meta);
+    }
+
     public static function allEmployeeNominative(): void
     {
         self::respondWithPage(

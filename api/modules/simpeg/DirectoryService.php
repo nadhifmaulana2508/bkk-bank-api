@@ -70,9 +70,16 @@ final class DirectoryService
     }
 
     /** @return array{items: array<int, array<string, mixed>>, meta: array{total: int}} */
-    public static function activeEmployeeNominative(): array
+    public static function activeEmployeeNominative(?string $branchCode = null): array
     {
         global $pdo;
+
+        $branchCondition = '';
+        $parameters = [];
+        if ($branchCode !== null) {
+            $branchCondition = ' AND LPAD(CAST(k.kode_cabang AS CHAR), 3, \'0\') = :kode_cabang';
+            $parameters['kode_cabang'] = $branchCode;
+        }
 
         $statement = $pdo->prepare(
             'SELECT
@@ -95,6 +102,7 @@ final class DirectoryService
              LEFT JOIN tb_kantor k
                 ON j.unit_kerja = k.kode_kantor_detail
              WHERE j.status_jab = \'Aktif\'
+               ' . $branchCondition . '
                AND NOT EXISTS (
                     SELECT 1
                     FROM tb_jabatan newer
@@ -109,7 +117,7 @@ final class DirectoryService
                )
              ORDER BY k.kode_cabang ASC, k.kode_kantor_detail ASC, p.nama ASC, j.id_jab ASC'
         );
-        $statement->execute();
+        $statement->execute($parameters);
         $items = $statement->fetchAll(PDO::FETCH_ASSOC);
 
         return ['items' => $items, 'meta' => ['total' => count($items)]];

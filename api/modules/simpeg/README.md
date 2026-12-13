@@ -60,12 +60,18 @@ kode unit.
 | Endpoint | Data utama |
 |---|---|
 | `GET /api/simpeg/list-pegawai-aktif` | Semua pegawai dengan jabatan aktif terbaru; tanpa pagination. |
+| `GET /api/simpeg/list-pegawai-aktif/cabang?kode_cabang=all` | Endpoint baru; semua cabang atau satu cabang terpilih. |
 
 Endpoint ini wajib memakai header `App` dan `X-App-Token` dari aplikasi
 terdaftar. Endpoint mengembalikan semua pegawai yang memiliki jabatan dengan
 `status_jab = 'Aktif'`, satu baris per pegawai. Jika ada beberapa jabatan aktif,
 diambil yang memiliki `tmt_jabatan` terbaru; tanggal yang sama diurutkan memakai
 `id_jab` terbesar.
+
+Endpoint filter cabang menerima `kode_cabang=all` (default) atau kode cabang
+numerik, misalnya `kode_cabang=018`. Kode satu atau dua digit dinormalisasi
+menjadi tiga digit. Response sama dengan nominatif aktif dan menambahkan
+`meta.kode_cabang` untuk menunjukkan filter yang dipakai.
 
 | Field response nominatif | Keterangan |
 |---|---|
