@@ -63,7 +63,7 @@ $spec['info']['description'] = $group === 'global'
     : ($group === 'nora'
         ? 'Dokumentasi endpoint NORA untuk pencarian rekening, detail kredit, agunan, dan master cabang.'
         : ($group === 'visitin'
-            ? 'Dokumentasi endpoint Visitin untuk ringkasan Amount Call dan pembayaran terakhir PH.'
+            ? 'Dokumentasi endpoint Amount Call dan pembayaran terakhir PH; setiap aplikasi aktif yang terdaftar dapat memanggilnya.'
             : ($group === 'monbis'
                 ? 'Dokumentasi endpoint Monbis.'
                 : 'Dokumentasi endpoint SIMPEG untuk data pegawai dan AO.')));
@@ -128,10 +128,14 @@ foreach ($spec['paths'] as &$pathItem) {
 unset($pathItem);
 
 if (isset($spec['components']['securitySchemes']['appTokenAuth']['description'])) {
-    $spec['components']['securitySchemes']['appTokenAuth']['description'] = 'Token aplikasi ' . $activeAppCode . '. Gunakan token yang diterbitkan dari Registry.';
+    $spec['components']['securitySchemes']['appTokenAuth']['description'] = $group === 'visitin'
+        ? 'Token aktif dari Registry untuk aplikasi yang dikirim pada header App.'
+        : 'Token aplikasi ' . $activeAppCode . '. Gunakan token yang diterbitkan dari Registry.';
 }
 if (isset($spec['components']['securitySchemes']['appCode']['description'])) {
-    $spec['components']['securitySchemes']['appCode']['description'] = 'Kode aplikasi terdaftar: ' . $activeAppCode . '.';
+    $spec['components']['securitySchemes']['appCode']['description'] = $group === 'visitin'
+        ? 'Kode aplikasi pemanggil yang sudah aktif di Registry. Header App harus sesuai dengan X-App-Token.'
+        : 'Kode aplikasi terdaftar: ' . $activeAppCode . '.';
 }
 
 header('Content-Type: application/json; charset=utf-8');

@@ -54,7 +54,7 @@ $groupMeta = [
     ],
     'visitin' => [
         'label' => 'API Visitin',
-        'description' => 'Endpoint Visitin untuk ringkasan Amount Call dan pembayaran terakhir PH.',
+        'description' => 'Endpoint Amount Call dan pembayaran terakhir PH yang dapat dipanggil semua aplikasi aktif yang terdaftar.',
     ],
 ][$group];
 $hasDocs = in_array($group, ['global', 'simpeg', 'nora', 'visitin'], true);
@@ -223,7 +223,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
                 </div>
                 <div class="auth-grid">
                     <div class="auth-field"><label for="auth-app">App</label><input id="auth-app" name="app" data-auth-app value="<?= htmlspecialchars($docsDefaultApp, ENT_QUOTES, 'UTF-8') ?>" autocomplete="off"><small>Kode aplikasi terdaftar.</small></div>
-                    <div class="auth-field"><label for="auth-app-token">X-App-Token</label><div class="secret-control"><input id="auth-app-token" name="app_token" type="password" data-auth-token placeholder="Masukkan token aplikasi" autocomplete="off"><button class="secret-toggle" type="button" data-secret-toggle data-secret-label="X-App-Token" aria-controls="auth-app-token" aria-label="Tampilkan X-App-Token" title="Tampilkan X-App-Token" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg></button></div><small>Tidak disimpan kecuali tombol simpan dipilih.</small></div>
+                    <div class="auth-field"><label for="auth-app-token">X-App-Token</label><div class="secret-control"><input id="auth-app-token" name="app_token" type="password" data-auth-token placeholder="Masukkan token aplikasi" autocomplete="off"><button class="secret-toggle" type="button" data-secret-toggle data-secret-label="X-App-Token" aria-controls="auth-app-token" aria-label="Tampilkan X-App-Token" title="Tampilkan X-App-Token" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg></button></div><small>Token dari Registry otomatis disimpan untuk sesi tab ini; token yang diketik bisa disimpan dengan tombol Simpan header.</small></div>
                     <div class="auth-field auth-wide"><label for="auth-jwt">Bearer JWT <em>opsional</em></label><div class="secret-control"><input id="auth-jwt" name="jwt" type="password" data-auth-jwt placeholder="Token hasil /api/auth/login" autocomplete="off"><button class="secret-toggle" type="button" data-secret-toggle data-secret-label="Bearer JWT" aria-controls="auth-jwt" aria-label="Tampilkan Bearer JWT" title="Tampilkan Bearer JWT" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg></button></div><small>Dipakai untuk endpoint yang membutuhkan login pegawai.</small></div>
                 </div>
             </section>

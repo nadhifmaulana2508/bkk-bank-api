@@ -829,7 +829,7 @@
     "/amount-call-ph/": {
       "post": {
         "summary": "Ambil Amount Call dan pembayaran terakhir PH secara bulk",
-        "description": "Khusus aplikasi terdaftar Visitin. Data dibaca dari dpk.transaksi_ph dan diringkas maksimal satu item per pasangan kode_kantor dan no_rekening. Rentang transaksi memakai tanggal_transaksi > closing_date dan <= actual_date. amount_call menjumlahkan total di rentang tersebut. last_payment berisi transaksi pada tanggal terbaru di dalam rentang; beberapa transaksi pada tanggal terbaru dijumlahkan. Nominal dikirim sebagai string dua desimal agar presisi angka besar tetap terjaga. Backend Visitin harus menghitung kode kantor sesuai scope akses pengguna dan mengirim App serta X-App-Token dari server, bukan browser.",
+        "description": "Dapat dipakai oleh aplikasi mana pun yang sudah terdaftar dan aktif di Registry dengan App serta X-App-Token valid. Data dibaca dari dpk.transaksi_ph dan diringkas maksimal satu item per pasangan kode_kantor dan no_rekening. Rentang transaksi memakai tanggal_transaksi > closing_date dan <= actual_date. amount_call menjumlahkan total di rentang tersebut. last_payment berisi transaksi pada tanggal terbaru di dalam rentang; beberapa transaksi pada tanggal terbaru dijumlahkan. Nominal dikirim sebagai string dua desimal agar presisi angka besar tetap terjaga. Backend aplikasi pemanggil harus menghitung kode kantor sesuai scope akses penggunanya dan mengirim kredensial dari server, bukan browser.",
         "tags": ["Visitin"],
         "security": [
           {
@@ -869,7 +869,7 @@
                       "pattern": "^[A-Za-z0-9_-]+$"
                     },
                     "example": ["001", "002", "003", "004", "005", "006", "007"],
-                    "description": "Daftar kantor yang sudah dibatasi oleh backend Visitin sesuai scope pengguna. Kirim string agar nol di depan tetap ada."
+                    "description": "Daftar kantor yang sudah dibatasi oleh backend aplikasi pemanggil sesuai scope pengguna. Kirim string agar nol di depan tetap ada."
                   }
                 }
               },
@@ -915,7 +915,7 @@
             "description": "Header App atau X-App-Token belum dikirim"
           },
           "403": {
-            "description": "Aplikasi bukan Visitin atau token aplikasi tidak valid/tidak aktif"
+            "description": "Aplikasi tidak terdaftar, tidak aktif, atau token aplikasi tidak valid"
           },
           "413": {
             "description": "Ukuran request terlalu besar"

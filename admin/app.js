@@ -4,7 +4,7 @@
   const body = document.body;
   const isAuthenticated = body.dataset.authenticated === 'true';
   const page = body.dataset.page || 'registry';
-  const state = { csrf: '', applications: [], applicationQuery: '', applicationStatus: 'all', dashboard: null, editingId: null, restoringApplicationId: null, users: [], editingUserId: null, employeeResults: [], selectedEmployee: null };
+  const state = { csrf: '', applications: [], applicationQuery: '', applicationStatus: 'all', dashboard: null, editingId: null, users: [], editingUserId: null, employeeResults: [], selectedEmployee: null };
   const $ = (selector) => document.querySelector(selector);
   const actionIcons = {
     edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16-.8 4.8L8 20l11.5-11.5a2.1 2.1 0 0 0-3-3L5 17zM14.5 7.5l2 2"/></svg>',
@@ -89,7 +89,21 @@
     const value = String(token || '').trim();
     if (!app || !value) return false;
     try {
-      sessionStorage.setItem('bkk_api_docs_prefill', JSON.stringify({ app, token: value }));
+      const pending = JSON.stringify({ app, token: value });
+      sessionStorage.setItem('bkk_api_docs_prefill', pending);
+      let headers = {};
+      try {
+        const stored = JSON.parse(sessionStorage.getItem('bkk_api_docs_headers') || '{}');
+        if (stored && typeof stored === 'object' && !Array.isArray(stored)) headers = stored;
+      } catch { /* Replace malformed session data with a valid header record. */ }
+      sessionStorage.setItem('bkk_api_docs_headers', JSON.stringify({ ...headers, app, token: value }));
+      try {
+        if (typeof BroadcastChannel === 'function') {
+          const channel = new BroadcastChannel('bkk-api-docs-headers');
+          channel.postMessage({ type: 'prefill', app, token: value });
+          channel.close();
+        }
+      } catch { /* The same-tab prefill remains available. */ }
       return true;
     } catch {
       return false;
@@ -100,6 +114,28 @@
     $('#token-app-code')?.textContent,
     $('#new-token')?.textContent,
   );
+
+  const docsCredentialsFor = (appCode) => {
+    const expectedApp = String(appCode || '').trim().toLowerCase();
+    if (!expectedApp) return null;
+    try {
+      for (const key of ['bkk_api_docs_prefill', 'bkk_api_docs_headers']) {
+        let credentials;
+        try {
+          credentials = JSON.parse(sessionStorage.getItem(key) || 'null');
+        } catch { continue; }
+        if (
+          credentials
+          && String(credentials.app || '').trim().toLowerCase() === expectedApp
+          && typeof credentials.token === 'string'
+          && credentials.token.trim() !== ''
+        ) {
+          return { app: String(credentials.app).trim(), token: credentials.token.trim() };
+        }
+      }
+    } catch { /* Session storage is optional. */ }
+    return null;
+  };
 
   const request = async (action, options = {}) => {
     const { query, ...fetchOptions } = options;
@@ -196,7 +232,7 @@
         <td>${escapeHtml(formatDate(application.last_used_at))}</td>
         <td class="row-actions">${canManage ? `
           <button class="table-action" data-action="edit" data-id="${escapeHtml(application.id)}" type="button" title="Edit aplikasi" aria-label="Edit aplikasi">${actionIcons.edit}</button>
-          <button class="table-action" data-action="copy-token" data-id="${escapeHtml(application.id)}" type="button" title="${application.token_copy_available ? 'Salin token' : 'Pulihkan token aktif lalu salin'}" aria-label="${application.token_copy_available ? 'Salin token' : 'Pulihkan dan salin token'}">${actionIcons.copy}</button>
+          <button class="table-action" data-action="copy-token" data-id="${escapeHtml(application.id)}" type="button" title="${application.token_copy_available ? 'Salin token dan siapkan header Docs' : 'Pakai token yang sudah tersimpan di header Docs'}" aria-label="${application.token_copy_available ? 'Salin token dan siapkan header Docs' : 'Pakai token dari header Docs'}">${actionIcons.copy}</button>
           <button class="table-action" data-action="rotate" data-id="${escapeHtml(application.id)}" type="button" title="Rotasi token" aria-label="Rotasi token">${actionIcons.rotate}</button>
         ` : '<span class="field-help">Read only</span>'}</td>
       </tr>
@@ -410,14 +446,17 @@
     const application = data?.application || {};
     const appCode = String(application.app_code || '');
     const appName = String(application.app_name || appCode);
+    const docsPrefilled = stageDocsCredentials(appCode, token);
     const credentialSnippet = `App: ${appCode}\nX-App-Token: ${token}`;
     $('#token-app-name').textContent = appName;
     $('#token-app-code').textContent = appCode;
     $('#credential-snippet').textContent = credentialSnippet;
     $('#new-token').textContent = token;
-    $('#token-storage-note').textContent = data?.token_saved === false
-      ? 'Vault belum siap. Salin token dari dialog ini sekarang; token tidak bisa diambil ulang setelah dialog ditutup.'
-      : 'Token tersimpan di vault dan dapat disalin kembali dari tabel Registry.';
+    $('#token-storage-note').textContent = docsPrefilled
+      ? (data?.token_saved === false
+        ? 'Token otomatis disiapkan di header Docs untuk sesi tab ini. Vault belum menyimpan salinannya.'
+        : 'Token tersimpan di vault dan otomatis disiapkan di header Docs untuk sesi tab ini.')
+      : 'Token belum bisa disiapkan di header Docs pada sesi ini. Salin sekarang sebelum menutup dialog.';
     $('#token-error').hidden = true;
     $('#token-dialog').showModal();
     window.setTimeout(() => $('#done-token').focus(), 0);
@@ -446,7 +485,7 @@
       if (response.data?.token) showToken(response.data);
       showMessage(
         response.data?.token_saved === false
-          ? 'Token dibuat. Salin dari dialog sekarang; vault belum siap untuk penyalinan ulang.'
+          ? 'Token dibuat dan disiapkan di header Docs untuk sesi ini; vault belum menyimpan salinannya.'
           : response.message,
         'success',
       );
@@ -472,7 +511,7 @@
       showToken(response.data);
       showMessage(
         response.data?.token_saved === false
-          ? 'Token baru aktif. Vault belum siap; perbarui aplikasi pemanggil dengan token dari dialog sekarang.'
+          ? 'Token baru aktif dan disiapkan di header Docs sesi ini. Perbarui token aplikasi pemanggil sekarang.'
           : response.message,
         'success',
       );
@@ -486,7 +525,47 @@
     const application = state.applications.find((item) => Number(item.id) === Number(id));
     if (!application) return;
     if (!application.token_copy_available) {
-      openRestoreTokenDialog(application);
+      const savedCredentials = docsCredentialsFor(application.app_code);
+      if (!savedCredentials) {
+        showMessage(`Token ${application.app_code} belum ada di vault atau header Docs pada tab ini. Hash tidak bisa dikembalikan menjadi token; jika vault aktif, satu request valid mengisinya. Token baru dari Registry otomatis masuk ke header Docs.`);
+        return;
+      }
+
+      let token = savedCredentials.token;
+      let vaultRecovered = false;
+      try {
+        const response = await request('restore-token', {
+          method: 'POST',
+          body: JSON.stringify({ id: Number(id), token }),
+        });
+        token = String(response.data?.token || token);
+        vaultRecovered = response.data?.token_saved === true;
+        if (vaultRecovered) {
+          application.token_copy_available = true;
+          renderApplications(state.applications);
+        }
+      } catch (error) {
+        if (error.status === 400 || error.status === 422) {
+          showMessage(error.message || `Token di header Docs bukan token aktif untuk ${application.app_code}.`);
+          return;
+        }
+      }
+
+      const docsPrefilled = stageDocsCredentials(application.app_code, token);
+      try {
+        await copyText(token);
+      } catch {
+        showToken({ application, token, token_saved: vaultRecovered });
+        $('#token-error').textContent = 'Clipboard browser menolak salinan otomatis. Token tetap disiapkan di header Docs untuk sesi tab ini.';
+        $('#token-error').hidden = false;
+        return;
+      }
+      showMessage(
+        docsPrefilled
+          ? `Token ${application.app_code} dari header Docs tersalin dan siap dipakai untuk testing.`
+          : `Token ${application.app_code} tersalin, tetapi header Docs tidak dapat disiapkan di sesi ini.`,
+        'success',
+      );
       return;
     }
 
@@ -523,83 +602,7 @@
         'success',
       );
     } catch (error) {
-      const vaultRecoveryAvailable = error.status === 422 && error.message.includes('Token belum tersimpan di vault');
-      const keyRecoveryAvailable = error.status === 503 && error.message.includes('Kunci untuk token tersimpan tidak tersedia');
-      if (vaultRecoveryAvailable || keyRecoveryAvailable) {
-        openRestoreTokenDialog(application);
-        return;
-      }
       showMessage(error.message || 'Token tidak dapat disalin.');
-    }
-  };
-
-  const openRestoreTokenDialog = (application) => {
-    state.restoringApplicationId = Number(application.id);
-    $('#restore-token-app-name').textContent = application.app_name || application.app_code;
-    $('#restore-token-app-code').textContent = application.app_code;
-    $('#restore-token-value').value = '';
-    $('#restore-token-error').hidden = true;
-    $('#restore-token-error').textContent = '';
-    $('#save-restore-token').disabled = false;
-    $('#restore-token-dialog').showModal();
-    window.setTimeout(() => $('#restore-token-value').focus(), 0);
-  };
-
-  const clearRestoreTokenDialog = () => {
-    $('#restore-token-value').value = '';
-    $('#restore-token-app-name').textContent = '';
-    $('#restore-token-app-code').textContent = '';
-    $('#restore-token-error').textContent = '';
-    $('#restore-token-error').hidden = true;
-    state.restoringApplicationId = null;
-  };
-
-  const restoreApplicationToken = async (event) => {
-    event.preventDefault();
-    const id = state.restoringApplicationId;
-    const token = $('#restore-token-value').value;
-    const errorTarget = $('#restore-token-error');
-    const submit = $('#save-restore-token');
-    errorTarget.hidden = true;
-    if (!id || !token) {
-      errorTarget.textContent = 'Masukkan token aktif aplikasi.';
-      errorTarget.hidden = false;
-      return;
-    }
-
-    submit.disabled = true;
-    try {
-      const response = await request('restore-token', {
-        method: 'POST',
-        body: JSON.stringify({ id, token }),
-      });
-      const data = response.data || {};
-      const application = data.application || state.applications.find((item) => Number(item.id) === id);
-      const copiedToken = String(data.token || token);
-      const docsPrefilled = stageDocsCredentials(application?.app_code, copiedToken);
-      const storedApplication = state.applications.find((item) => Number(item.id) === id);
-      if (storedApplication) {
-        storedApplication.token_copy_available = true;
-        renderApplications(state.applications);
-      }
-      closeDialog($('#restore-token-dialog'));
-      try {
-        await copyText(copiedToken);
-        showMessage(
-          docsPrefilled
-            ? `Token ${application?.app_code || ''} tersimpan dan tersalin; App dan token siap dipakai di docs.`
-            : 'Token aktif tersimpan di vault dan tersalin.',
-          'success',
-        );
-      } catch {
-        showToken({ application, token: copiedToken, token_saved: true });
-        $('#token-error').textContent = 'Token sudah tersimpan di vault, tetapi clipboard browser menolak salinan otomatis. Salin dari dialog ini.';
-        $('#token-error').hidden = false;
-      }
-    } catch (error) {
-      errorTarget.textContent = error.message || 'Token tidak dapat disimpan ke vault.';
-      errorTarget.hidden = false;
-      submit.disabled = false;
     }
   };
 
@@ -947,10 +950,6 @@
   $('#copy-credentials').addEventListener('click', copyCredentials);
   $('#copy-developer').addEventListener('click', copyDeveloperCredentials);
   $('#token-dialog').addEventListener('close', clearTokenDialog);
-  $('#restore-token-form').addEventListener('submit', restoreApplicationToken);
-  $('#close-restore-token').addEventListener('click', () => closeDialog($('#restore-token-dialog')));
-  $('#cancel-restore-token').addEventListener('click', () => closeDialog($('#restore-token-dialog')));
-  $('#restore-token-dialog').addEventListener('close', clearRestoreTokenDialog);
   $('#applications-body')?.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-action]');
     if (!button) return;

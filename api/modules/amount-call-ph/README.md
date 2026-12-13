@@ -1,20 +1,22 @@
 # Amount Call PH untuk Visitin
 
 Endpoint server-to-server yang merangkum pembayaran dari `dpk.transaksi_ph`.
-Visitin menggabungkan hasilnya dengan snapshot PH lokal berdasarkan
-`kode_kantor` dan `no_rekening`.
+Semua aplikasi yang sudah terdaftar dan aktif di Registry dapat memakainya;
+Visitin adalah salah satu contoh integrasi yang menggabungkan hasil dengan
+snapshot PH lokal berdasarkan `kode_kantor` dan `no_rekening`.
 
 ## Endpoint
 
 ```http
 POST /amount-call-ph/
-App: visitin
-X-App-Token: <token Visitin dari Registry>
+App: <kode_aplikasi_terdaftar>
+X-App-Token: <token aktif aplikasi dari Registry>
 Content-Type: application/json
 ```
 
-Kredensial dikirim dari backend Visitin dan tidak boleh dimasukkan ke React atau
-browser. App Token harus terdaftar dan aktif di Registry.
+Isi `App` dengan kode aplikasi pemanggil dan `X-App-Token` dengan token aktifnya.
+Kredensial dikirim dari backend aplikasi, bukan React/browser. Setiap aplikasi
+harus terdaftar dan aktif di Registry.
 
 ## Request
 
@@ -32,7 +34,7 @@ browser. App Token harus terdaftar dan aktif di Registry.
   `tanggal_transaksi <= actual_date`.
 - `kode_kantor` harus berupa array berisi 1 sampai 100 string. Angka di depan
   seperti `001` harus dipertahankan.
-- Visitin menghitung kantor dari scope akses pengguna sebelum memanggil API.
+- Backend aplikasi menghitung kantor dari scope akses pengguna sebelum memanggil API.
   Kirim kode kantor eksplisit, termasuk semua kode yang diizinkan untuk pilihan
   “Semua kantor”; endpoint tidak menyediakan request tanpa filter kantor.
 - Mapping Korwil yang menjadi dasar helper Visitin: `001`–`007` Semarang Raya,
@@ -69,7 +71,7 @@ dikirim sebagai string dua desimal agar angka besar tidak kehilangan presisi.
 }
 ```
 
-Rekening tanpa transaksi pada rentang tersebut tidak dikirim. Visitin harus
+Rekening tanpa transaksi pada rentang tersebut tidak dikirim. Aplikasi pemanggil harus
 melakukan left join dan mengisi `amount_call: "0.00"` serta
 `last_payment: null` saat tidak menemukan pasangan rekening dan kantor.
 Visitin dapat menyimpan hasil bulk berdasarkan kombinasi kode kantor dan kedua
@@ -94,6 +96,6 @@ dioptimalkan; endpoint tidak mengubah skema database.
 |---:|---|
 | 400 | Body, tanggal, atau daftar kode kantor tidak valid. |
 | 401 | Header `App` atau `X-App-Token` belum dikirim. |
-| 403 | App bukan `visitin`, atau aplikasi tidak terdaftar/aktif dan token tidak valid. |
+| 403 | Aplikasi tidak terdaftar, tidak aktif, atau token tidak valid. |
 | 413 | Body request melebihi batas ukuran JSON API. |
 | 503 | Koneksi atau query database DPK tidak tersedia. |

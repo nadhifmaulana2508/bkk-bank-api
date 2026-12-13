@@ -97,9 +97,20 @@
     } catch (_) { /* session storage is optional */ }
     try {
       const pending = JSON.parse(sessionStorage.getItem('bkk_api_docs_prefill') || 'null');
-      if (pending && typeof pending.app === 'string' && typeof pending.token === 'string') {
+      if (
+        pending
+        && typeof pending.app === 'string'
+        && pending.app.trim() !== ''
+        && typeof pending.token === 'string'
+        && pending.token.trim() !== ''
+      ) {
         if (authApp) authApp.value = pending.app;
         if (authToken) authToken.value = pending.token;
+        sessionStorage.setItem('bkk_api_docs_headers', JSON.stringify({
+          app: pending.app,
+          token: pending.token,
+          jwt: authJwt?.value || '',
+        }));
       }
       sessionStorage.removeItem('bkk_api_docs_prefill');
     } catch (_) { /* one-time credential transfer is optional */ }
@@ -121,6 +132,26 @@
     if (authJwt) authJwt.value = '';
     updateHeaderPreviews();
   };
+
+  if (typeof BroadcastChannel === 'function') {
+    const credentialsChannel = new BroadcastChannel('bkk-api-docs-headers');
+    credentialsChannel.addEventListener('message', (event) => {
+      const credentials = event.data;
+      if (
+        !credentials
+        || credentials.type !== 'prefill'
+        || typeof credentials.app !== 'string'
+        || typeof credentials.token !== 'string'
+        || credentials.app.trim() === ''
+        || credentials.token.trim() === ''
+      ) return;
+
+      if (authApp) authApp.value = credentials.app;
+      if (authToken) authToken.value = credentials.token;
+      saveHeaders();
+      updateHeaderPreviews();
+    });
+  }
 
   const exampleForSchema = (schema = {}, propertyName = '') => {
     if (schema.example !== undefined) return schema.example;
