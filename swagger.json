@@ -1059,6 +1059,347 @@
         }
       }
     },
+    "/api/v1/visitin/collection/{segment}/debiturs": {
+      "get": {
+        "summary": "Daftar debitur Collection BE, FE, atau SC",
+        "description": "Membentuk cohort sesuai segment dan snapshot tanggal. DPD SC memakai closing 0–30 inklusif; FE memakai DPD actual >30 (termasuk rekening BE); BE memakai DPD actual >180. Semua segment saat ini mensyaratkan baki_debet positif. Nominal item dan rekap dapat memakai hitung_berdasarkan=baki_debet atau saldo_bank. Kolektibilitas, CKPN, tunggakan, DPD pokok/bunga, alamat, kode_group1, dan tgl_jatuh_tempo diambil dari snapshot actual; kode_group1 dijelaskan oleh tabel kankas. Kewajiban pokok/bunga diambil dari nominatif_proyeksi_va untuk tanggal akhir bulan dari actual_date dan dijoin berdasarkan no_rekening. Transaksi dijumlahkan per kantor dan rekening dengan tgl_trans > closing_date dan <= actual_date; total_transaksi_kredit = angsuran_pokok + angsuran_bunga - diskon_bunga. Filter status_pembayaran juga memakai rentang tersebut: SUDAH_BAYAR bila angsuran pokok, bunga, atau denda positif; selain itu BELUM_BAYAR. Scope berasal dari profil SIMPEG di server: AO Kredit pada segment SC dibatasi ke kode_group2 miliknya; Pusat (level KP) mendapat kode kantor 001–028; Korwil (level KW) mendapat tujuh kantor di wilayahnya berdasarkan mapping Semarang Raya 001–007, Solo Raya 008–014, Banyumas Raya 015–021, dan Pekalongan Raya 022–028; jabatan lainnya dibatasi ke cabangnya. Filter kantor hanya dapat mempersempit scope ini.",
+        "tags": ["Visitin"],
+        "security": [
+          {
+            "appTokenAuth": [],
+            "appCode": [],
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "segment",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["BE", "FE", "SC"]
+            },
+            "description": "BE: DPD actual >180; FE: DPD actual >30, termasuk BE; SC: DPD closing 0–30."
+          },
+          {
+            "in": "query",
+            "name": "closing_date",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Tanggal snapshot akhir bulan."
+          },
+          {
+            "in": "query",
+            "name": "actual_date",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Tanggal snapshot pembanding."
+          },
+          {
+            "in": "query",
+            "name": "hitung_berdasarkan",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["baki_debet", "saldo_bank"]
+            },
+            "description": "Basis nominal yang digunakan pada item dan rekap."
+          },
+          {
+            "in": "query",
+            "name": "kode_kantor",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,3}$"
+            },
+            "description": "Mempersempit ke kantor dalam scope profil pegawai. Pusat dapat memilih 001–028; Korwil hanya dapat memilih kantor di wilayahnya; cabang hanya dapat memilih kantor sendiri."
+          },
+          {
+            "in": "query",
+            "name": "kode_ao",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter AO di dalam scope kantor profil. Pada AO Kredit segment SC, nilainya harus sama dengan id_peg login."
+          },
+          {
+            "in": "query",
+            "name": "status_pembayaran",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["semua", "sudah_bayar", "belum_bayar"],
+              "default": "semua"
+            },
+            "description": "Filter pembayaran pada periode (closing_date, actual_date]. Angsuran pokok, bunga, atau denda yang positif dihitung sudah bayar."
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "description": "Cari nomor rekening, nama debitur, kantor, atau AO dalam scope."
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daftar dan rekap untuk seluruh hasil filter, tidak hanya halaman aktif",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {"type": "integer"},
+                    "message": {"type": "string"},
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "segment": {"type": "string", "enum": ["BE", "FE", "SC"]},
+                        "closing_date": {"type": "string", "format": "date"},
+                        "actual_date": {"type": "string", "format": "date"},
+                        "kewajiban_snapshot_date": {"type": "string", "format": "date", "description": "Tanggal akhir bulan dari actual_date yang dicari di nominatif_proyeksi_va."},
+                        "hitung_berdasarkan": {"type": "string", "enum": ["baki_debet", "saldo_bank"]},
+                        "filter_status_pembayaran": {"type": "string", "enum": ["semua", "sudah_bayar", "belum_bayar"]},
+                        "scope": {
+                          "type": "object",
+                          "properties": {
+                            "type": {"type": "string"},
+                            "office_codes": {"type": "array", "items": {"type": "string"}},
+                            "group_code": {"type": "string", "nullable": true},
+                            "region_name": {"type": "string", "nullable": true, "description": "Nama wilayah untuk scope Korwil; Pusat bernilai Pusat."}
+                          }
+                        },
+                        "summary": {
+                          "type": "object",
+                          "properties": {
+                            "total_noa": {"type": "integer"},
+                            "total_nominal_closing": {"type": "string", "nullable": true},
+                            "total_nominal_actual": {"type": "string", "nullable": true},
+                            "selisih_nominal": {"type": "string", "nullable": true},
+                            "total_transaksi_kredit": {"type": "string", "description": "Total transaksi seluruh rekening dalam hasil filter pada periode closing_date eksklusif sampai actual_date inklusif."},
+                            "total_kewajiban_angsuran_pokok": {"type": "string", "nullable": true},
+                            "total_kewajiban_angsuran_bunga": {"type": "string", "nullable": true},
+                            "closing_snapshot_missing_count": {"type": "integer"},
+                            "actual_snapshot_missing_count": {"type": "integer"},
+                            "closing_value_unavailable_count": {"type": "integer"},
+                            "actual_value_unavailable_count": {"type": "integer"},
+                            "kewajiban_snapshot_missing_count": {"type": "integer"}
+                          }
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kode_kantor": {"type": "string"},
+                              "nama_kantor": {"type": "string", "nullable": true},
+                              "no_rekening": {"type": "string"},
+                              "nama_nasabah": {"type": "string"},
+                              "kode_ao": {"type": "string", "nullable": true},
+                              "nama_ao": {"type": "string", "nullable": true},
+                              "hari_menunggak_closing": {"type": "integer", "nullable": true},
+                              "nominal_closing": {"type": "string", "nullable": true},
+                              "hari_menunggak_actual": {"type": "integer", "nullable": true},
+                              "nominal_actual": {"type": "string", "nullable": true},
+                              "kode_group1": {"type": "string", "nullable": true},
+                              "nama_kankas": {"type": "string", "nullable": true, "description": "kankas.deskripsi_group1 berdasarkan kode_group1 snapshot actual."},
+                              "tgl_jatuh_tempo": {"type": "string", "format": "date", "nullable": true, "description": "Tanggal/jadwal angsuran dari nominatif actual."},
+                              "va_mandiri": {"type": "string", "nullable": true, "description": "Nomor VA Mandiri dari nominatif actual."},
+                              "va_permata": {"type": "string", "nullable": true, "description": "Nomor VA Permata dari nominatif actual."},
+                              "kolektibilitas": {"type": "string", "nullable": true, "description": "Kolektibilitas pada snapshot actual."},
+                              "nilai_ckpn": {"type": "string", "nullable": true},
+                              "tunggakan_pokok": {"type": "string", "nullable": true},
+                              "tunggakan_bunga": {"type": "string", "nullable": true},
+                              "hari_menunggak_pokok": {"type": "integer", "nullable": true},
+                              "hari_menunggak_bunga": {"type": "integer", "nullable": true},
+                              "alamat": {"type": "string", "nullable": true},
+                              "kewajiban_angsuran_pokok": {"type": "string", "nullable": true, "description": "SUM angs_pokok pada nominatif_proyeksi_va untuk kewajiban bulanan."},
+                              "kewajiban_angsuran_bunga": {"type": "string", "nullable": true, "description": "SUM angs_bunga pada nominatif_proyeksi_va untuk kewajiban bulanan."},
+                              "status_pembayaran": {"type": "string", "enum": ["SUDAH_BAYAR", "BELUM_BAYAR"]},
+                              "angsuran_pokok_periode": {"type": "string", "description": "SUM angsuran_pokok untuk tgl_trans > closing_date dan <= actual_date."},
+                              "angsuran_bunga_periode": {"type": "string"},
+                              "angsuran_denda_periode": {"type": "string"},
+                              "diskon_bunga_periode": {"type": "string"},
+                              "total_transaksi_kredit": {"type": "string", "description": "angsuran_pokok_periode + angsuran_bunga_periode - diskon_bunga_periode."},
+                              "hitung_berdasarkan": {"type": "string", "enum": ["baki_debet", "saldo_bank"]},
+                              "selisih_nominal": {"type": "string", "nullable": true},
+                              "status_portofolio": {"type": "string", "nullable": true}
+                            }
+                          }
+                        },
+                        "pagination": {
+                          "type": "object",
+                          "properties": {
+                            "page": {"type": "integer"},
+                            "limit": {"type": "integer"},
+                            "total": {"type": "integer"},
+                            "total_pages": {"type": "integer"}
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "Parameter tanggal, basis nominal, atau pagination tidak valid"},
+          "401": {"description": "Header aplikasi atau Bearer JWT belum dikirim"},
+          "403": {"description": "Token aplikasi tidak valid, profil jabatan/cabang tidak tersedia, atau kantor di luar scope"},
+          "404": {"description": "Snapshot closing atau actual tidak tersedia"},
+          "503": {"description": "Sumber database DPK sedang tidak tersedia"}
+        }
+      }
+    },
+    "/api/v1/visitin/collection/{segment}/debiturs/{kode_kantor}/{no_rekening}": {
+      "get": {
+        "summary": "Detail perbandingan snapshot satu debitur",
+        "description": "Mengembalikan satu rekening dalam scope profil pegawai: AO Kredit pada SC dibatasi ke group miliknya; Pusat mendapat kantor 001–028; Korwil mendapat tujuh kantor sesuai wilayah; jabatan lainnya dibatasi ke cabang profilnya. Kode kantor yang diminta harus tetap ada di scope tersebut. Field kolektibilitas, CKPN, tunggakan, DPD pokok/bunga, alamat, kode_group1, dan tgl_jatuh_tempo memakai snapshot actual. Kewajiban pokok/bunga diambil dari nominatif_proyeksi_va pada tanggal akhir bulan actual_date; jika baris proyeksi tidak ada, nilainya null. Nama Kankas dijoin melalui kode_group1. Transaksi menggunakan rentang tgl_trans > closing_date dan <= actual_date, dengan total = angsuran_pokok + angsuran_bunga - diskon_bunga.",
+        "tags": ["Visitin"],
+        "security": [
+          {
+            "appTokenAuth": [],
+            "appCode": [],
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "segment",
+            "required": true,
+            "schema": {"type": "string", "enum": ["BE", "FE", "SC"]}
+          },
+          {
+            "in": "path",
+            "name": "kode_kantor",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^\\d{3}$"}
+          },
+          {
+            "in": "path",
+            "name": "no_rekening",
+            "required": true,
+            "schema": {"type": "string", "maxLength": 50}
+          },
+          {
+            "in": "query",
+            "name": "closing_date",
+            "required": true,
+            "schema": {"type": "string", "format": "date"}
+          },
+          {
+            "in": "query",
+            "name": "actual_date",
+            "required": true,
+            "schema": {"type": "string", "format": "date"}
+          },
+          {
+            "in": "query",
+            "name": "hitung_berdasarkan",
+            "required": true,
+            "schema": {"type": "string", "enum": ["baki_debet", "saldo_bank"]}
+          },
+          {
+            "in": "query",
+            "name": "status_pembayaran",
+            "required": false,
+            "schema": {"type": "string", "enum": ["semua", "sudah_bayar", "belum_bayar"], "default": "semua"},
+            "description": "Filter berdasarkan pembayaran pada periode (closing_date, actual_date]."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Detail snapshot closing dan actual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {"type": "integer"},
+                    "message": {"type": "string"},
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "segment": {"type": "string"},
+                        "closing_date": {"type": "string", "format": "date"},
+                        "actual_date": {"type": "string", "format": "date"},
+                        "kewajiban_snapshot_date": {"type": "string", "format": "date"},
+                        "hitung_berdasarkan": {"type": "string"},
+                        "filter_status_pembayaran": {"type": "string"},
+                        "item": {
+                          "type": "object",
+                          "properties": {
+                            "kode_group1": {"type": "string", "nullable": true},
+                            "nama_kankas": {"type": "string", "nullable": true},
+                            "tgl_jatuh_tempo": {"type": "string", "format": "date", "nullable": true},
+                            "va_mandiri": {"type": "string", "nullable": true},
+                            "va_permata": {"type": "string", "nullable": true},
+                            "kolektibilitas": {"type": "string", "nullable": true},
+                            "nilai_ckpn": {"type": "string", "nullable": true},
+                            "tunggakan_pokok": {"type": "string", "nullable": true},
+                            "tunggakan_bunga": {"type": "string", "nullable": true},
+                            "hari_menunggak_pokok": {"type": "integer", "nullable": true},
+                            "hari_menunggak_bunga": {"type": "integer", "nullable": true},
+                            "alamat": {"type": "string", "nullable": true},
+                            "kewajiban_angsuran_pokok": {"type": "string", "nullable": true},
+                            "kewajiban_angsuran_bunga": {"type": "string", "nullable": true},
+                            "status_pembayaran": {"type": "string", "enum": ["SUDAH_BAYAR", "BELUM_BAYAR"]},
+                            "angsuran_pokok_periode": {"type": "string"},
+                            "angsuran_bunga_periode": {"type": "string"},
+                            "angsuran_denda_periode": {"type": "string"},
+                            "diskon_bunga_periode": {"type": "string"},
+                            "total_transaksi_kredit": {"type": "string"}
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "Parameter path atau tanggal tidak valid"},
+          "401": {"description": "Header aplikasi atau Bearer JWT belum dikirim"},
+          "403": {"description": "Token aplikasi tidak valid atau rekening di luar scope user"},
+          "404": {"description": "Snapshot atau rekening dalam scope tidak ditemukan"},
+          "503": {"description": "Sumber database DPK sedang tidak tersedia"}
+        }
+      }
+    },
     "/api/v1/nora/credit-accounts": {
       "get": {
         "summary": "Cari rekening berdasarkan nomor rekening atau nama nasabah",

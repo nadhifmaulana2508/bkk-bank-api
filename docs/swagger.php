@@ -54,7 +54,7 @@ $groupMeta = [
     ],
     'visitin' => [
         'label' => 'API Visitin',
-        'description' => 'Endpoint Amount Call, pembayaran terakhir, dan rekap PH yang dapat dipanggil semua aplikasi aktif yang terdaftar.',
+        'description' => 'Endpoint Amount Call, rekap PH, dan Collection debitur untuk integrasi Visitin.',
     ],
 ][$group];
 $hasDocs = in_array($group, ['global', 'simpeg', 'nora', 'visitin'], true);

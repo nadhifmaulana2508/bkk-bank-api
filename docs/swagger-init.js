@@ -465,7 +465,7 @@
             <h3>${escapeHtml(operationLabel(item.operation))}</h3>
             ${operationDescription(item.operation) ? `<p class="operation-description">${escapeHtml(operationDescription(item.operation))}</p>` : ''}
           </div>
-          <div class="operation-actions"><button class="button-subtle" type="button" data-copy-path="${escapeHtml(item.path)}">Copy path</button></div>
+          <div class="operation-actions"><button class="button-subtle" type="button" data-copy-endpoint>Salin endpoint</button></div>
         </header>
         <div class="operation-body">
           <div class="security-row">${renderSecurity(item)}</div>
@@ -473,10 +473,13 @@
           <div class="request-layout">
             <form class="request-form" data-request-form data-method="${escapeHtml(item.method)}" data-path="${escapeHtml(item.path)}" data-has-body="${hasBody ? '1' : '0'}">
               ${formFields}
-              <button class="run-button" type="submit">Jalankan request</button>
+              <div class="request-actions">
+                <button class="run-button" type="submit">Jalankan request</button>
+                ${hasBody ? '<button class="button-subtle" type="button" data-copy-request-body>Salin req.body</button>' : ''}
+              </div>
             </form>
             <section class="response-panel" aria-live="polite">
-              <div class="response-heading"><strong>Response</strong><div class="response-actions"><span class="response-status" data-response-status>Belum dijalankan</span><button class="button-subtle" type="button" data-copy-response disabled>Salin JSON</button></div></div>
+              <div class="response-heading"><strong>Response</strong><div class="response-actions"><span class="response-status" data-response-status>Belum dijalankan</span><button class="button-subtle" type="button" data-copy-response disabled>Salin response</button></div></div>
               <div class="response-timing"><span data-response-duration>Waktu total: —</span><span data-response-server-time>Waktu server: —</span></div>
               <p class="response-performance" data-response-performance>Jalankan request untuk mengukur waktu response.</p>
               <div class="response-view-controls" role="group" aria-label="Tampilan response">
@@ -527,19 +530,25 @@
     return { query, body, path };
   };
 
-  const executeRequest = async (form) => {
+  const requestTarget = (form) => {
     const method = form.dataset.method.toUpperCase();
-    const path = form.dataset.path;
     const { query, body, path: pathValues } = collectRequest(form);
     let missingPathParameter = '';
-    const resolvedPath = path.replace(/\{([A-Za-z][A-Za-z0-9_]*)\}/g, (placeholder, name) => {
+    const resolvedPath = form.dataset.path.replace(/\{([A-Za-z][A-Za-z0-9_]*)\}/g, (placeholder, name) => {
       const value = pathValues[name];
-      if (!value) {
-        missingPathParameter = name;
+      if (value === undefined || value === '') {
+        if (!missingPathParameter) missingPathParameter = name;
         return placeholder;
       }
       return encodeURIComponent(value);
     });
+    const base = String(serverSelect?.value || window.location.origin).replace(/\/$/, '');
+    const url = `${base}${resolvedPath}${query.toString() ? `?${query.toString()}` : ''}`;
+    return { method, url, body, missingPathParameter };
+  };
+
+  const executeRequest = async (form) => {
+    const { method, url, body, missingPathParameter } = requestTarget(form);
     if (missingPathParameter) {
       const card = form.closest('.operation-card');
       const output = $('[data-response-output]', card);
@@ -561,8 +570,6 @@
       $$('[data-response-view]', card).forEach((viewButton) => { viewButton.disabled = false; });
       return;
     }
-    const base = String(serverSelect.value || window.location.origin).replace(/\/$/, '');
-    const url = `${base}${resolvedPath}${query.toString() ? `?${query.toString()}` : ''}`;
     const headers = { Accept: 'application/json' };
     const app = String(authApp?.value || '').trim();
     const token = String(authToken?.value || '').trim();
@@ -692,9 +699,22 @@
       closeSidebar();
       return;
     }
-    const copyButton = event.target.closest('[data-copy-path]');
-    if (copyButton) {
-      copyText(copyButton.dataset.copyPath, copyButton);
+    const endpointCopyButton = event.target.closest('[data-copy-endpoint]');
+    if (endpointCopyButton) {
+      const form = endpointCopyButton.closest('.operation-card')?.querySelector('[data-request-form]');
+      if (form) {
+        const { url } = requestTarget(form);
+        copyText(url, endpointCopyButton);
+      }
+      return;
+    }
+    const requestBodyCopyButton = event.target.closest('[data-copy-request-body]');
+    if (requestBodyCopyButton) {
+      const form = requestBodyCopyButton.closest('[data-request-form]');
+      if (form) {
+        const { body } = collectRequest(form);
+        copyText(JSON.stringify(body, null, 2), requestBodyCopyButton);
+      }
       return;
     }
     const responseCopyButton = event.target.closest('[data-copy-response]');

@@ -99,6 +99,55 @@ final class EmployeeService
     }
 
     /**
+     * Return the employee's latest active position and branch for data scoping.
+     *
+     * @return array<string, mixed>|false
+     */
+    public static function findCurrentProfileByIdPeg(string $idPeg): array|false
+    {
+        global $pdo;
+
+        $statement = $pdo->prepare(
+            'SELECT
+                k.kode_cabang AS kode,
+                j.unit_kerja AS kode_unit,
+                k.level AS unit_level,
+                k.nama_kantor AS unit_name,
+                j.id_peg AS employee_id,
+                p.nama AS full_name,
+                mj.nama_jabatan AS job_position,
+                mj.level,
+                mj.group_jabatan
+             FROM tb_jabatan j
+             INNER JOIN tb_pegawai p ON j.id_peg = p.id_peg
+             INNER JOIN tb_master_jabatan mj
+                ON CAST(j.kode_jabatan AS CHAR) = CAST(mj.kode_jabatan AS CHAR)
+             LEFT JOIN tb_kantor k
+                ON j.unit_kerja = k.kode_kantor_detail
+             WHERE j.id_peg = :id_peg
+               AND j.status_jab = \'Aktif\'
+               AND NOT EXISTS (
+                    SELECT 1
+                    FROM tb_jabatan newer
+                    WHERE newer.id_peg = j.id_peg
+                      AND newer.status_jab = \'Aktif\'
+                      AND (
+                            (newer.tmt_jabatan IS NOT NULL AND j.tmt_jabatan IS NULL)
+                            OR newer.tmt_jabatan > j.tmt_jabatan
+                            OR (newer.tmt_jabatan = j.tmt_jabatan AND newer.id_jab > j.id_jab)
+                            OR (newer.tmt_jabatan IS NULL AND j.tmt_jabatan IS NULL AND newer.id_jab > j.id_jab)
+                      )
+               )
+             ORDER BY j.id_jab DESC
+             LIMIT 1'
+        );
+        $statement->execute(['id_peg' => $idPeg]);
+        $profile = $statement->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($profile) ? $profile : false;
+    }
+
+    /**
      * Return the base profile for an employee without an active assignment.
      * This is used by the attendance app for non-job employees.
      *

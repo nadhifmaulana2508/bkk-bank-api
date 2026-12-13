@@ -146,6 +146,7 @@ code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 .header-chip b { color: var(--muted); font-size: 10px; font-weight: 500; }
 .request-layout { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 18px; }
 .request-form { display: grid; gap: 12px; }
+.request-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .field-full { grid-column: 1 / -1; }
 .field textarea { min-height: 72px; padding: 9px 10px; resize: vertical; border: 1px solid var(--border-strong); border-radius: 8px; outline: 0; background: var(--surface); color: var(--text); font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
@@ -214,7 +215,8 @@ code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 .response-output { width: 100%; box-sizing: border-box; min-height: 180px; max-height: 420px; }
 
 @media (max-width: 680px) {
-  .run-button { width: 100%; }
+  .request-actions { align-items: stretch; }
+  .request-actions .run-button { width: auto; }
   .operation-actions .button-subtle { width: auto; }
 }
 .responses-summary { display: flex; flex-wrap: wrap; gap: 6px; }
