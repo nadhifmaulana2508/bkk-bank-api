@@ -7,6 +7,7 @@ final class BankApiDatabase
 {
     private static ?PDO $bank = null;
     private static ?PDO $branch = null;
+    private static ?PDO $dpk = null;
 
     public static function bank(): PDO
     {
@@ -24,6 +25,15 @@ final class BankApiDatabase
         }
 
         return self::$branch;
+    }
+
+    public static function dpk(): PDO
+    {
+        if (!self::$dpk instanceof PDO) {
+            self::$dpk = self::connect('BANK_API_DPK_DB', 'dpk');
+        }
+
+        return self::$dpk;
     }
 
     private static function connect(string $prefix, string $defaultDatabase): PDO

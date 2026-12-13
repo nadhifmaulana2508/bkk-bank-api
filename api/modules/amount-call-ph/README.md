@@ -1,0 +1,99 @@
+# Amount Call PH untuk Visitin
+
+Endpoint server-to-server yang merangkum pembayaran dari `dpk.transaksi_ph`.
+Visitin menggabungkan hasilnya dengan snapshot PH lokal berdasarkan
+`kode_kantor` dan `no_rekening`.
+
+## Endpoint
+
+```http
+POST /amount-call-ph/
+App: visitin
+X-App-Token: <token Visitin dari Registry>
+Content-Type: application/json
+```
+
+Kredensial dikirim dari backend Visitin dan tidak boleh dimasukkan ke React atau
+browser. App Token harus terdaftar dan aktif di Registry.
+
+## Request
+
+```json
+{
+  "closing_date": "2026-11-30",
+  "actual_date": "2026-12-13",
+  "kode_kantor": ["001", "002", "003"]
+}
+```
+
+- Kedua tanggal harus valid dengan format `YYYY-MM-DD`; `closing_date` tidak
+  boleh melewati `actual_date`.
+- Query memakai `tanggal_transaksi > closing_date` dan
+  `tanggal_transaksi <= actual_date`.
+- `kode_kantor` harus berupa array berisi 1 sampai 100 string. Angka di depan
+  seperti `001` harus dipertahankan.
+- Visitin menghitung kantor dari scope akses pengguna sebelum memanggil API.
+  Kirim kode kantor eksplisit, termasuk semua kode yang diizinkan untuk pilihan
+  “Semua kantor”; endpoint tidak menyediakan request tanpa filter kantor.
+- Mapping Korwil yang menjadi dasar helper Visitin: `001`–`007` Semarang Raya,
+  `008`–`014` Solo Raya, `015`–`021` Banyumas Raya, dan `022`–`028`
+  Pekalongan Raya. Perbarui helper Visitin bila mapping kantor berubah.
+
+## Response
+
+Response sukses berisi maksimal satu baris per pasangan kantor dan rekening.
+`amount_call` adalah `SUM(total)` untuk seluruh transaksi pada rentang tanggal.
+`last_payment` berisi transaksi pada tanggal terbaru; jika ada beberapa
+transaksi pada tanggal terbaru yang sama, nilainya dijumlahkan. Keduanya
+dikirim sebagai string dua desimal agar angka besar tidak kehilangan presisi.
+
+```json
+{
+  "status": 200,
+  "message": "OK",
+  "data": {
+    "closing_date": "2026-11-30",
+    "actual_date": "2026-12-13",
+    "items": [
+      {
+        "no_rekening": "002000001379",
+        "kode_kantor": "002",
+        "amount_call": "125000.00",
+        "last_payment": {
+          "tanggal_transaksi": "2026-12-12",
+          "total": "50000.00"
+        }
+      }
+    ]
+  }
+}
+```
+
+Rekening tanpa transaksi pada rentang tersebut tidak dikirim. Visitin harus
+melakukan left join dan mengisi `amount_call: "0.00"` serta
+`last_payment: null` saat tidak menemukan pasangan rekening dan kantor.
+Visitin dapat menyimpan hasil bulk berdasarkan kombinasi kode kantor dan kedua
+tanggal agar pencarian serta pagination tidak mengulang request dengan filter
+yang sama.
+
+## Database dan performa
+
+Koneksi memakai konfigurasi `BANK_API_DPK_DB_*` dengan database default `dpk`;
+host, port, user, dan password dapat memakai fallback konfigurasi `DB_*`.
+Gunakan akun database yang hanya memiliki izin `SELECT` yang diperlukan.
+
+Query memakai CTE sehingga sumber yang dibaca hanya transaksi pada rentang
+tanggal dan kode kantor yang dikirim. Untuk tabel besar, periksa rencana query
+dan indeks yang ada. Indeks gabungan `(kode_kantor, tanggal_transaksi,
+no_rekening)` dapat dipertimbangkan bila pengukuran menunjukkan query perlu
+dioptimalkan; endpoint tidak mengubah skema database.
+
+## Status error
+
+| HTTP | Arti |
+|---:|---|
+| 400 | Body, tanggal, atau daftar kode kantor tidak valid. |
+| 401 | Header `App` atau `X-App-Token` belum dikirim. |
+| 403 | App bukan `visitin`, atau aplikasi tidak terdaftar/aktif dan token tidak valid. |
+| 413 | Body request melebihi batas ukuran JSON API. |
+| 503 | Koneksi atau query database DPK tidak tersedia. |

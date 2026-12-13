@@ -32,6 +32,10 @@ Panduan pengembangan lengkap tersedia di
 Referensi endpoint, input, bentuk response, dan pengukuran waktu tersedia di
 [katalog API berbentuk tabel](../docs/API_REFERENCE.md).
 
+Kontrak endpoint Amount Call PH untuk Visitin dijelaskan di
+[dokumentasi modul](modules/amount-call-ph/README.md) dan Swagger pada halaman
+`/admin/docs/visitin`.
+
 ## Aturan kompatibilitas
 
 Endpoint yang sudah digunakan aplikasi lain tidak boleh diganti path, method,

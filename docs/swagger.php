@@ -13,16 +13,16 @@ $adminBaseUrl = $adminBaseUrl ?? (rtrim(dirname($docsBaseUrl), '/') . '/admin');
 $docsRoute = web_route_after($docsBaseUrl);
 $routeGroup = strtolower(trim(explode('/', $docsRoute, 2)[0] ?? ''));
 $groupQuery = $_GET['group'] ?? $_SESSION['docs_group'] ?? 'global';
-$group = in_array($routeGroup, ['global', 'simpeg', 'nora', 'simontok', 'monbis'], true)
+$group = in_array($routeGroup, ['global', 'simpeg', 'nora', 'simontok', 'monbis', 'visitin'], true)
     ? $routeGroup
     : (is_string($groupQuery) ? strtolower(trim($groupQuery)) : 'global');
-if (!in_array($group, ['global', 'simpeg', 'nora', 'simontok', 'monbis'], true)) {
+if (!in_array($group, ['global', 'simpeg', 'nora', 'simontok', 'monbis', 'visitin'], true)) {
     $group = 'global';
 }
 if ($group === 'simontok') {
     $group = 'nora';
 }
-$docsPermissionGroup = $group === 'simpeg' ? 'global' : ($group === 'nora' ? 'simontok' : $group);
+$docsPermissionGroup = $group === 'simpeg' ? 'global' : ($group === 'nora' ? 'simontok' : ($group === 'visitin' ? 'monbis' : $group));
 
 if (!AdminSession::isAuthenticated()) {
     header('Location: ' . $adminBaseUrl . '/registry');
@@ -52,8 +52,12 @@ $groupMeta = [
         'label' => 'API Monbis',
         'description' => 'Belum ada endpoint khusus MONBIS yang didaftarkan pada Control Plane.',
     ],
+    'visitin' => [
+        'label' => 'API Visitin',
+        'description' => 'Endpoint Visitin untuk ringkasan Amount Call dan pembayaran terakhir PH.',
+    ],
 ][$group];
-$hasDocs = in_array($group, ['global', 'simpeg', 'nora'], true);
+$hasDocs = in_array($group, ['global', 'simpeg', 'nora', 'visitin'], true);
 $docsDefaultApp = $group === 'global' ? 'monbis' : $group;
 $swaggerCssVersion = (string) (@filemtime(__DIR__ . '/swagger.css') ?: 1);
 $swaggerJsVersion = (string) (@filemtime(__DIR__ . '/swagger-init.js') ?: 1);
@@ -118,6 +122,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
             <?php if (AdminSession::hasPermission('docs.global')): ?><a class="<?= $group === 'simpeg' ? 'is-current' : '' ?>" aria-label="Simpeg" title="Simpeg" href="<?= htmlspecialchars($docsBaseUrl . '/simpeg', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'simpeg' ? 'aria-current="page"' : '' ?>><span class="docs-nav-icon" aria-hidden="true"><?= $docsNavIcon('simpeg') ?></span><span class="docs-nav-label">Simpeg</span></a><?php endif; ?>
             <?php if (AdminSession::hasPermission('docs.simontok')): ?><a class="<?= $group === 'nora' ? 'is-current' : '' ?>" aria-label="NORA" title="NORA" href="<?= htmlspecialchars($docsBaseUrl . '/nora', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'nora' ? 'aria-current="page"' : '' ?>><span class="docs-nav-icon" aria-hidden="true"><?= $docsNavIcon('nora') ?></span><span class="docs-nav-label">NORA</span></a><?php endif; ?>
             <?php if (AdminSession::hasPermission('docs.monbis')): ?><a class="<?= $group === 'monbis' ? 'is-current' : '' ?>" aria-label="Monbis" title="Monbis" href="<?= htmlspecialchars($docsBaseUrl . '/monbis', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'monbis' ? 'aria-current="page"' : '' ?>><span class="docs-nav-icon" aria-hidden="true"><?= $docsNavIcon('monbis') ?></span><span class="docs-nav-label">Monbis</span></a><?php endif; ?>
+            <?php if (AdminSession::hasPermission('docs.monbis')): ?><a class="<?= $group === 'visitin' ? 'is-current' : '' ?>" aria-label="Visitin" title="Visitin" href="<?= htmlspecialchars($docsBaseUrl . '/visitin', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'visitin' ? 'aria-current="page"' : '' ?>><span class="docs-nav-icon" aria-hidden="true"><?= $docsNavIcon('monbis') ?></span><span class="docs-nav-label">Visitin</span></a><?php endif; ?>
         </div>
     </nav>
 </aside>
@@ -166,6 +171,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
                 <?php if (AdminSession::hasPermission('docs.global')): ?><a class="<?= $group === 'simpeg' ? 'is-active' : '' ?>" href="<?= htmlspecialchars($docsBaseUrl . '/simpeg', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'simpeg' ? 'aria-current="page"' : '' ?>>Simpeg</a><?php endif; ?>
                 <?php if (AdminSession::hasPermission('docs.simontok')): ?><a class="<?= $group === 'nora' ? 'is-active' : '' ?>" href="<?= htmlspecialchars($docsBaseUrl . '/nora', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'nora' ? 'aria-current="page"' : '' ?>>NORA</a><?php endif; ?>
                 <?php if (AdminSession::hasPermission('docs.monbis')): ?><a class="<?= $group === 'monbis' ? 'is-active' : '' ?>" href="<?= htmlspecialchars($docsBaseUrl . '/monbis', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'monbis' ? 'aria-current="page"' : '' ?>>Monbis</a><?php endif; ?>
+                <?php if (AdminSession::hasPermission('docs.monbis')): ?><a class="<?= $group === 'visitin' ? 'is-active' : '' ?>" href="<?= htmlspecialchars($docsBaseUrl . '/visitin', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'visitin' ? 'aria-current="page"' : '' ?>>Visitin</a><?php endif; ?>
             </nav>
         </div>
         <?php if ($group === 'global'): ?><div class="docs-target-card">

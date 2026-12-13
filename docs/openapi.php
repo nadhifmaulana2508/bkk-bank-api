@@ -23,10 +23,10 @@ $docsRoute = web_route_after($docsBaseUrl);
 $routeSegments = explode('/', $docsRoute);
 $routeGroup = ($routeSegments[0] ?? '') === 'openapi' ? strtolower(trim($routeSegments[1] ?? '')) : '';
 $groupQuery = $_GET['group'] ?? $_SESSION['docs_group'] ?? 'global';
-$group = in_array($routeGroup, ['global', 'simpeg', 'nora', 'simontok', 'monbis'], true)
+$group = in_array($routeGroup, ['global', 'simpeg', 'nora', 'simontok', 'monbis', 'visitin'], true)
     ? $routeGroup
     : (is_string($groupQuery) ? strtolower(trim($groupQuery)) : 'global');
-if (!in_array($group, ['global', 'simpeg', 'nora', 'simontok', 'monbis'], true)) {
+if (!in_array($group, ['global', 'simpeg', 'nora', 'simontok', 'monbis', 'visitin'], true)) {
     $group = 'global';
 }
 if ($group === 'simontok') {
@@ -35,6 +35,8 @@ if ($group === 'simontok') {
 $docsPermissionGroup = $group === 'simpeg' ? 'global' : $group;
 if ($group === 'nora') {
     $docsPermissionGroup = 'simontok';
+} elseif ($group === 'visitin') {
+    $docsPermissionGroup = 'monbis';
 }
 if (!AdminSession::hasPermission('docs.' . $docsPermissionGroup)) {
     http_response_code(403);
@@ -52,6 +54,7 @@ $groupLabels = [
     'simpeg' => 'API Simpeg',
     'nora' => 'API NORA',
     'monbis' => 'API Monbis',
+    'visitin' => 'API Visitin',
 ];
 $activeAppCode = $group === 'global' ? 'monbis' : $group;
 $spec['info']['title'] = ($groupLabels[$group] ?? 'API Global') . ' BKK';
@@ -59,12 +62,17 @@ $spec['info']['description'] = $group === 'global'
     ? 'Dokumentasi endpoint bersama untuk autentikasi, profil, dan reset password.'
     : ($group === 'nora'
         ? 'Dokumentasi endpoint NORA untuk pencarian rekening, detail kredit, agunan, dan master cabang.'
-        : 'Dokumentasi endpoint SIMPEG untuk data pegawai dan AO.');
+        : ($group === 'visitin'
+            ? 'Dokumentasi endpoint Visitin untuk ringkasan Amount Call dan pembayaran terakhir PH.'
+            : ($group === 'monbis'
+                ? 'Dokumentasi endpoint Monbis.'
+                : 'Dokumentasi endpoint SIMPEG untuk data pegawai dan AO.')));
 $spec['info']['description'] .= ' Jalankan request untuk melihat response JSON (default) atau tabel. Waktu total dan waktu proses server (header X-Response-Time-Ms) ditampilkan dalam milidetik; waktu server di atas 1.000 ms diberi saran untuk ditinjau.';
 
 $groupTag = match ($group) {
     'simpeg' => 'SIMPEG',
     'nora' => 'NORA',
+    'visitin' => 'VISITIN',
     default => null,
 };
 foreach (array_keys($spec['paths']) as $path) {
@@ -90,6 +98,7 @@ foreach (array_keys($spec['paths']) as $path) {
         in_array('SIMPEG', $operationTags, true)
         || in_array('SIMONTOK', $operationTags, true)
         || in_array('NORA', $operationTags, true)
+        || in_array('VISITIN', $operationTags, true)
     );
     $keepPath = $group === 'global'
         ? !$isDedicatedDocsPath

@@ -13,7 +13,7 @@ final class AdminRbac
             'recap.view' => 'Melihat rekap penggunaan API',
             'docs.global' => 'Membuka Swagger API Global dan Simpeg',
             'docs.simontok' => 'Membuka Swagger API NORA',
-            'docs.monbis' => 'Membuka Swagger API Monbis',
+            'docs.monbis' => 'Membuka Swagger API Monbis dan Visitin',
             'users.manage' => 'Mengelola user dan permission',
         ];
     }

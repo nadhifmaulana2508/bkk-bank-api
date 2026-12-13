@@ -15,6 +15,7 @@ $routeFiles = [
     __DIR__ . '/global/files/routes.php',
     __DIR__ . '/modules/simpeg/routes.php',
     __DIR__ . '/modules/nora/routes.php',
+    __DIR__ . '/modules/amount-call-ph/routes.php',
 ];
 
 foreach ($routeFiles as $routeFile) {
