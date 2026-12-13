@@ -95,24 +95,24 @@ final class CollectionPortfolioService
             SELECT
                 COUNT(*) AS total_noa,
                 SUM(CASE WHEN closing_record_present = 0 THEN 1 ELSE 0 END) AS closing_missing_count,
-                SUM(CASE WHEN actual_record_present = 0 THEN 1 ELSE 0 END) AS actual_missing_count,
+                SUM(CASE WHEN actual_record_present = 0 THEN 1 ELSE 0 END) AS lunas_count,
                 SUM(CASE WHEN closing_record_present = 1 AND closing_present = 0 THEN 1 ELSE 0 END) AS closing_value_missing_count,
                 SUM(CASE WHEN actual_record_present = 1 AND actual_present = 0 THEN 1 ELSE 0 END) AS actual_value_missing_count,
-                SUM(CASE WHEN obligation_present = 0 THEN 1 ELSE 0 END) AS obligation_missing_count,
+                SUM(CASE WHEN obligation_present = 0 AND actual_record_present = 1 THEN 1 ELSE 0 END) AS obligation_missing_count,
                 CAST(SUM(CASE WHEN closing_present = 1 THEN COALESCE(nominal_closing, 0) ELSE 0 END) AS CHAR) AS total_nominal_closing,
                 CAST(SUM(CASE WHEN actual_present = 1 THEN COALESCE(nominal_actual, 0) ELSE 0 END) AS CHAR) AS total_nominal_actual,
-                CAST(SUM(CASE WHEN closing_present = 1 AND actual_present = 1
+                CAST(SUM(CASE WHEN closing_present = 1 AND (actual_present = 1 OR actual_record_present = 0)
                     THEN COALESCE(nominal_actual, 0) - COALESCE(nominal_closing, 0) ELSE 0 END) AS CHAR) AS selisih_nominal,
                 CAST(SUM(COALESCE(total_transaksi_kredit, 0)) AS CHAR) AS total_transaksi_kredit,
-                CAST(SUM(CASE WHEN obligation_present = 1 THEN COALESCE(kewajiban_angsuran_pokok, 0) ELSE 0 END) AS CHAR) AS total_kewajiban_angsuran_pokok,
-                CAST(SUM(CASE WHEN obligation_present = 1 THEN COALESCE(kewajiban_angsuran_bunga, 0) ELSE 0 END) AS CHAR) AS total_kewajiban_angsuran_bunga
+                CAST(SUM(CASE WHEN obligation_present = 1 AND actual_record_present = 1 THEN COALESCE(kewajiban_angsuran_pokok, 0) ELSE 0 END) AS CHAR) AS total_kewajiban_angsuran_pokok,
+                CAST(SUM(CASE WHEN obligation_present = 1 AND actual_record_present = 1 THEN COALESCE(kewajiban_angsuran_bunga, 0) ELSE 0 END) AS CHAR) AS total_kewajiban_angsuran_bunga
             ' . $from . '
             WHERE ' . $filterSql
         );
         $summaryStatement->execute($parameters);
         $summary = $summaryStatement->fetch(PDO::FETCH_ASSOC) ?: [];
         $closingMissing = (int) ($summary['closing_missing_count'] ?? 0);
-        $actualMissing = (int) ($summary['actual_missing_count'] ?? 0);
+        $lunasCount = (int) ($summary['lunas_count'] ?? 0);
         $obligationMissing = (int) ($summary['obligation_missing_count'] ?? 0);
         $closingValueMissing = (int) ($summary['closing_value_missing_count'] ?? 0);
         $actualValueMissing = (int) ($summary['actual_value_missing_count'] ?? 0);
@@ -133,7 +133,7 @@ final class CollectionPortfolioService
                 hari_menunggak_actual,
                 CAST(nominal_closing AS CHAR) AS nominal_closing,
                 CAST(nominal_actual AS CHAR) AS nominal_actual,
-                CAST(nominal_actual - nominal_closing AS CHAR) AS selisih_nominal,
+                CAST(COALESCE(nominal_actual, 0) - nominal_closing AS CHAR) AS selisih_nominal,
                 kode_group1,
                 nama_kankas,
                 tgl_jatuh_tempo,
@@ -201,7 +201,9 @@ final class CollectionPortfolioService
                 'nominal_closing' => $closingFound ? self::decimalAmount($row['nominal_closing']) : null,
                 'hari_menunggak_actual' => $row['hari_menunggak_actual'] !== null
                     ? (int) $row['hari_menunggak_actual'] : null,
-                'nominal_actual' => $actualFound ? self::decimalAmount($row['nominal_actual']) : null,
+                'nominal_actual' => $actualFound
+                    ? self::decimalAmount($row['nominal_actual'])
+                    : (!$actualRecordFound ? self::decimalAmount('0') : null),
                 'kode_group1' => $row['kode_group1'] !== null ? (string) $row['kode_group1'] : null,
                 'nama_kankas' => $row['nama_kankas'] !== null ? (string) $row['nama_kankas'] : null,
                 'tgl_jatuh_tempo' => $row['tgl_jatuh_tempo'] !== null ? (string) $row['tgl_jatuh_tempo'] : null,
@@ -216,8 +218,10 @@ final class CollectionPortfolioService
                 'hari_menunggak_bunga' => $row['hari_menunggak_bunga'] !== null
                     ? (int) $row['hari_menunggak_bunga'] : null,
                 'alamat' => $row['alamat'] !== null ? (string) $row['alamat'] : null,
-                'kewajiban_angsuran_pokok' => self::nullableDecimalAmount($row['kewajiban_angsuran_pokok']),
-                'kewajiban_angsuran_bunga' => self::nullableDecimalAmount($row['kewajiban_angsuran_bunga']),
+                'kewajiban_angsuran_pokok' => !$actualRecordFound
+                    ? self::decimalAmount('0') : self::nullableDecimalAmount($row['kewajiban_angsuran_pokok']),
+                'kewajiban_angsuran_bunga' => !$actualRecordFound
+                    ? self::decimalAmount('0') : self::nullableDecimalAmount($row['kewajiban_angsuran_bunga']),
                 'angsuran_pokok_periode' => self::decimalAmount($row['angsuran_pokok_periode']),
                 'angsuran_bunga_periode' => self::decimalAmount($row['angsuran_bunga_periode']),
                 'angsuran_denda_periode' => self::decimalAmount($row['angsuran_denda_periode']),
@@ -225,13 +229,14 @@ final class CollectionPortfolioService
                 'total_transaksi_kredit' => self::decimalAmount($row['total_transaksi_kredit']),
                 'status_pembayaran' => (string) $row['status_pembayaran'],
                 'hitung_berdasarkan' => $filters['hitung_berdasarkan'],
-                'selisih_nominal' => $closingFound && $actualFound
+                'selisih_nominal' => $closingFound && ($actualFound || !$actualRecordFound)
                     ? self::decimalAmount($row['selisih_nominal']) : null,
-                'status_portofolio' => !$actualFound
-                    ? ($actualRecordFound ? 'ACTUAL_VALUE_UNAVAILABLE' : 'ACTUAL_NOT_FOUND')
+                'status_portofolio' => !$actualRecordFound
+                    ? 'LUNAS'
+                    : (!$actualFound ? 'ACTUAL_VALUE_UNAVAILABLE'
                     : (!$closingFound
                         ? ($closingRecordFound ? 'CLOSING_VALUE_UNAVAILABLE' : 'REALISASI')
-                        : null),
+                        : null)),
             ];
         }
 
@@ -255,12 +260,13 @@ final class CollectionPortfolioService
                 'total_noa' => $total,
                 'total_nominal_closing' => ($closingMissing + $closingValueMissing) === 0
                     ? self::decimalAmount($summary['total_nominal_closing'] ?? '0') : null,
-                'total_nominal_actual' => ($actualMissing + $actualValueMissing) === 0
+                'total_nominal_actual' => $actualValueMissing === 0
                     ? self::decimalAmount($summary['total_nominal_actual'] ?? '0') : null,
-                'selisih_nominal' => ($closingMissing + $closingValueMissing + $actualMissing + $actualValueMissing) === 0
+                'selisih_nominal' => ($closingMissing + $closingValueMissing + $actualValueMissing) === 0
                     ? self::decimalAmount($summary['selisih_nominal'] ?? '0') : null,
                 'closing_snapshot_missing_count' => $closingMissing,
-                'actual_snapshot_missing_count' => $actualMissing,
+                'actual_snapshot_missing_count' => 0,
+                'lunas_count' => $lunasCount,
                 'closing_value_unavailable_count' => $closingValueMissing,
                 'actual_value_unavailable_count' => $actualValueMissing,
                 'kewajiban_snapshot_missing_count' => $obligationMissing,

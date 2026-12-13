@@ -1103,7 +1103,7 @@
     "/api/v1/visitin/collection/{segment}/debiturs": {
       "get": {
         "summary": "Daftar debitur Collection BE, FE, SC, atau ALL",
-        "description": "Membentuk cohort sesuai segment dan snapshot tanggal. DPD SC memakai closing 0–30 inklusif; FE memakai DPD actual >30 (termasuk rekening BE); BE memakai DPD actual >180. ALL menggabungkan cohort SC dan FE/BE tanpa duplikasi pasangan kantor+rekening; label item ALL membagi DPD actual >180 sebagai BE, >30–180 sebagai FE, dan sisanya dari cohort SC sebagai SC. Semua cohort mensyaratkan baki_debet positif. Nominal item dan rekap dapat memakai hitung_berdasarkan=baki_debet atau saldo_bank. Kolektibilitas, CKPN, tunggakan, DPD pokok/bunga, alamat, kode_group1, kode_group2, dan tgl_jatuh_tempo diambil dari snapshot. AO Kredit dijoin langsung dari dpk.ao_kredit yang status=1 dengan kode_kantor dan kode_group2; kode_ao berasal dari id_peg dan nama_ao dari nama_ao tabel tersebut. Lookup jabatan SIMPEG sementara dimatikan untuk mengurangi waktu response; job_position_ao bernilai null. Item SC/SC dalam ALL diberi wajib_cleansing jika tidak memiliki mapping AO Kredit aktif status=1. Kewajiban pokok/bunga diambil dari nominatif_proyeksi_va untuk tanggal akhir bulan dari actual_date. Transaksi dijumlahkan per kantor dan rekening dengan tgl_trans > closing_date dan <= actual_date; total_transaksi_kredit = angsuran_pokok + angsuran_bunga - diskon_bunga. Filter pembayaran memakai rentang yang sama. Scope berasal dari profil SIMPEG server-side: AO Kredit pada SC/ALL dibatasi ke kode_group2 miliknya; Pusat mendapat kode kantor 001–028; Korwil mendapat tujuh kantor sesuai mapping wilayah; jabatan lain dibatasi ke cabangnya.",
+        "description": "Membentuk cohort sesuai segment dan snapshot tanggal. DPD SC memakai closing 0–30 inklusif; FE memakai DPD actual >30 (termasuk rekening BE); BE memakai DPD actual >180. ALL menggabungkan cohort SC dan FE/BE tanpa duplikasi pasangan kantor+rekening; label item ALL membagi DPD actual >180 sebagai BE, >30–180 sebagai FE, dan sisanya dari cohort SC sebagai SC. Semua cohort mensyaratkan baki_debet positif. Nominal item dan rekap dapat memakai hitung_berdasarkan=baki_debet atau saldo_bank. Jika rekening ada di closing tetapi tidak memiliki baris pada snapshot actual, rekening dianggap LUNAS: nominal_actual=0, selisih dihitung dari closing ke nol, dan kewajiban angsuran dihitung nol. Kondisi tersebut dihitung pada summary.lunas_count, bukan actual_snapshot_missing_count. Jika baris actual ada tetapi nilai basis nominalnya null, nilainya tetap unavailable. Kolektibilitas, CKPN, tunggakan, DPD pokok/bunga, alamat, kode_group1, kode_group2, dan tgl_jatuh_tempo diambil dari snapshot. AO Kredit dijoin langsung dari dpk.ao_kredit yang status=1 dengan kode_kantor dan kode_group2; kode_ao berasal dari id_peg dan nama_ao dari nama_ao tabel tersebut. Lookup jabatan SIMPEG sementara dimatikan untuk mengurangi waktu response; job_position_ao bernilai null. Item SC/SC dalam ALL diberi wajib_cleansing jika tidak memiliki mapping AO Kredit aktif status=1. Kewajiban pokok/bunga diambil dari nominatif_proyeksi_va untuk tanggal akhir bulan dari actual_date. Transaksi dijumlahkan per kantor dan rekening dengan tgl_trans > closing_date dan <= actual_date; total_transaksi_kredit = angsuran_pokok + angsuran_bunga - diskon_bunga. Filter pembayaran memakai rentang yang sama. Scope berasal dari profil SIMPEG server-side: AO Kredit pada SC/ALL dibatasi ke kode_group2 miliknya; Pusat mendapat kode kantor 001–028; Korwil mendapat tujuh kantor sesuai mapping wilayah; jabatan lain dibatasi ke cabangnya.",
         "tags": ["Visitin"],
         "security": [
           {
@@ -1255,6 +1255,7 @@
                             "total_kewajiban_angsuran_bunga": {"type": "string", "nullable": true},
                             "closing_snapshot_missing_count": {"type": "integer"},
                             "actual_snapshot_missing_count": {"type": "integer"},
+                            "lunas_count": {"type": "integer", "description": "Jumlah rekening closing yang tidak ditemukan pada snapshot actual dan diperlakukan LUNAS."},
                             "closing_value_unavailable_count": {"type": "integer"},
                             "actual_value_unavailable_count": {"type": "integer"},
                             "kewajiban_snapshot_missing_count": {"type": "integer"}
@@ -1302,7 +1303,7 @@
                               "total_transaksi_kredit": {"type": "string", "description": "angsuran_pokok_periode + angsuran_bunga_periode - diskon_bunga_periode."},
                               "hitung_berdasarkan": {"type": "string", "enum": ["baki_debet", "saldo_bank"]},
                               "selisih_nominal": {"type": "string", "nullable": true},
-                              "status_portofolio": {"type": "string", "nullable": true}
+                              "status_portofolio": {"type": "string", "enum": ["LUNAS", "ACTUAL_VALUE_UNAVAILABLE", "CLOSING_VALUE_UNAVAILABLE", "REALISASI"], "nullable": true, "description": "LUNAS jika rekening tidak ditemukan pada snapshot actual."}
                             }
                           }
                         },
@@ -1333,7 +1334,7 @@
     "/api/v1/visitin/collection/{segment}/debiturs/{kode_kantor}/{no_rekening}": {
       "get": {
         "summary": "Detail perbandingan snapshot satu debitur",
-        "description": "Mengembalikan satu rekening dalam scope profil pegawai. Segment ALL menggabungkan cohort SC, FE, dan BE tanpa duplikasi. AO Kredit dijoin langsung dari dpk.ao_kredit status=1 menggunakan kode_kantor dan kode_group2; response menampilkan id_peg sebagai kode_ao dan nama_ao dari tabel tersebut. Lookup jabatan SIMPEG sementara dimatikan sehingga job_position_ao bernilai null. Item SC/SC dalam ALL wajib_cleansing jika tidak mempunyai mapping AO Kredit aktif. Kode kantor harus tetap ada dalam scope profil. Transaksi menggunakan rentang tgl_trans > closing_date dan <= actual_date.",
+        "description": "Mengembalikan satu rekening dalam scope profil pegawai. Segment ALL menggabungkan cohort SC, FE, dan BE tanpa duplikasi. Jika rekening closing tidak memiliki baris pada snapshot actual, response menandainya LUNAS, mengisi nominal_actual dan kewajiban pokok/bunga dengan nol, dan menghitung selisih terhadap closing. Jika baris actual ada tetapi nominal basisnya null, nilai tetap unavailable. AO Kredit dijoin langsung dari dpk.ao_kredit status=1 menggunakan kode_kantor dan kode_group2; response menampilkan id_peg sebagai kode_ao dan nama_ao dari tabel tersebut. Lookup jabatan SIMPEG sementara dimatikan sehingga job_position_ao bernilai null. Item SC/SC dalam ALL wajib_cleansing jika tidak mempunyai mapping AO Kredit aktif. Kode kantor harus tetap ada dalam scope profil. Transaksi menggunakan rentang tgl_trans > closing_date dan <= actual_date.",
         "tags": ["Visitin"],
         "security": [
           {
