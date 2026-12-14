@@ -12,6 +12,11 @@ return static function (ApiRouter $router): void {
     ];
 
     $router->get(
+        '/api/v1/visitin/collection/{segment}/summary',
+        [CollectionPortfolioController::class, 'summary'],
+        $middleware
+    );
+    $router->get(
         '/api/v1/visitin/collection/{segment}/debiturs',
         [CollectionPortfolioController::class, 'index'],
         $middleware

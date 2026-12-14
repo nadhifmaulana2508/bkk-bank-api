@@ -30,6 +30,44 @@ final class CollectionPortfolioController
         sendResponse(200, 'OK', $data);
     }
 
+    public static function summary(): void
+    {
+        $segment = self::segment();
+        foreach (['search', 'page', 'limit'] as $unsupportedParameter) {
+            if (array_key_exists($unsupportedParameter, $_GET)) {
+                sendResponse(400, 'Endpoint summary tidak menerima search, page, atau limit.');
+            }
+        }
+
+        $filters = self::filters();
+        if ($filters['hitung_berdasarkan'] !== 'baki_debet') {
+            sendResponse(400, 'Endpoint summary V1 hanya mendukung hitung_berdasarkan=baki_debet.');
+        }
+        $user = SsoAuthenticator::user();
+
+        try {
+            $profile = self::scopeProfile((string) $user['id_peg']);
+            $data = CollectionPortfolioService::search(
+                $segment,
+                $profile,
+                $filters,
+                true
+            );
+        } catch (Throwable $exception) {
+            error_log('[API] Collection portfolio summary failed: ' . $exception->getMessage());
+            sendResponse(503, 'Ringkasan Collection sedang tidak tersedia.');
+        }
+
+        sendResponse(200, 'Ringkasan Collection berhasil dimuat.', [
+            'segment' => $data['segment'],
+            'closing_date' => $data['closing_date'],
+            'actual_date' => $data['actual_date'],
+            'hitung_berdasarkan' => $data['hitung_berdasarkan'],
+            'scope' => $data['scope'],
+            'summary' => $data['summary'],
+        ]);
+    }
+
     public static function detail(): void
     {
         $segment = self::segment();

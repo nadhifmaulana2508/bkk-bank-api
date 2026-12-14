@@ -1258,7 +1258,9 @@
                             "lunas_count": {"type": "integer", "description": "Jumlah rekening closing yang tidak ditemukan pada snapshot actual dan diperlakukan LUNAS."},
                             "closing_value_unavailable_count": {"type": "integer"},
                             "actual_value_unavailable_count": {"type": "integer"},
-                            "kewajiban_snapshot_missing_count": {"type": "integer"}
+                            "kewajiban_snapshot_missing_count": {"type": "integer"},
+                            "snapshot_missing_count": {"type": "integer", "description": "Jumlah rekening unik dengan setidaknya satu snapshot atau nilai yang tidak tersedia; rekening LUNAS tidak dihitung missing."},
+                            "by_segment": {"type": "object", "description": "Breakdown eksklusif SC/FE/BE; disertakan pada endpoint summary dengan segment ALL."}
                           }
                         },
                         "items": {
@@ -1328,6 +1330,67 @@
           "403": {"description": "Token aplikasi tidak valid, profil jabatan/cabang tidak tersedia, atau kantor di luar scope"},
           "404": {"description": "Snapshot closing atau actual tidak tersedia"},
           "503": {"description": "Sumber database DPK sedang tidak tersedia"}
+        }
+      }
+    },
+    "/api/v1/visitin/collection/{segment}/summary": {
+      "get": {
+        "summary": "Ringkasan agregat Collection tanpa daftar rekening",
+        "description": "Menghitung agregat dari cohort Collection dalam scope SIMPEG/SSO yang sama dengan endpoint daftar. Request tidak menerima search, page, atau limit. V1 hanya mendukung hitung_berdasarkan=baki_debet. Segment ALL memakai cohort unik dengan label eksklusif SC/FE/BE; by_segment dijumlahkan dari label cohort ALL sehingga totalnya sama dengan total_noa. Rekening closing yang tidak ditemukan pada actual dianggap LUNAS, nominal actual dihitung nol, dan tidak masuk snapshot_missing_count. Agar summary lebih ringan, transaksi kredit dan kewajiban angsuran tidak diagregasi kecuali status_pembayaran diminta.",
+        "tags": ["Visitin"],
+        "security": [
+          {
+            "appTokenAuth": [],
+            "appCode": [],
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {"in": "path", "name": "segment", "required": true, "schema": {"type": "string", "enum": ["ALL", "BE", "FE", "SC"]}},
+          {"in": "query", "name": "closing_date", "required": true, "schema": {"type": "string", "format": "date"}, "description": "Tanggal snapshot akhir bulan."},
+          {"in": "query", "name": "actual_date", "required": true, "schema": {"type": "string", "format": "date"}},
+          {"in": "query", "name": "hitung_berdasarkan", "required": true, "schema": {"type": "string", "enum": ["baki_debet"]}},
+          {"in": "query", "name": "kode_kantor", "required": false, "schema": {"type": "string", "pattern": "^\\d{1,3}$"}, "description": "Mempersempit ke kantor dalam scope pegawai."},
+          {"in": "query", "name": "kode_ao", "required": false, "schema": {"type": "string"}, "description": "Mempersempit ke AO dalam scope pegawai."},
+          {"in": "query", "name": "status_pembayaran", "required": false, "schema": {"type": "string", "enum": ["semua", "sudah_bayar", "belum_bayar"], "default": "semua"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Ringkasan agregat Collection; tidak mengirim items rekening.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 200,
+                  "message": "Ringkasan Collection berhasil dimuat.",
+                  "data": {
+                    "segment": "ALL",
+                    "closing_date": "2026-11-30",
+                    "actual_date": "2026-12-13",
+                    "hitung_berdasarkan": "baki_debet",
+                    "scope": {"type": "korwil", "office_codes": ["001", "002"], "group_code": null, "region_name": "Semarang Raya"},
+                    "summary": {
+                      "total_noa": 123,
+                      "total_nominal_closing": "123456789.00",
+                      "total_nominal_actual": "120456789.00",
+                      "selisih_nominal": "-3000000.00",
+                      "snapshot_missing_count": 0,
+                      "lunas_count": 4,
+                      "by_segment": {
+                        "SC": {"total_noa": 80, "total_nominal_closing": "50000000.00", "total_nominal_actual": "49000000.00", "selisih_nominal": "-1000000.00"},
+                        "FE": {"total_noa": 30, "total_nominal_closing": "40000000.00", "total_nominal_actual": "39000000.00", "selisih_nominal": "-1000000.00"},
+                        "BE": {"total_noa": 13, "total_nominal_closing": "33456789.00", "total_nominal_actual": "32456789.00", "selisih_nominal": "-1000000.00"}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "Parameter tanggal, basis, filter, search, page, atau limit tidak valid/tidak didukung"},
+          "401": {"description": "Header aplikasi atau Bearer JWT belum dikirim"},
+          "403": {"description": "Pegawai tidak berhak atas scope/filter yang diminta"},
+          "404": {"description": "Snapshot closing atau actual tidak tersedia"},
+          "503": {"description": "Database DPK atau Bank API tidak tersedia"}
         }
       }
     },
