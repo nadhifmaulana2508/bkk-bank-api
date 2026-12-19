@@ -9,7 +9,10 @@ api/modules/simpeg/
 ├── routes.php
 ├── controllers/
 │   ├── EmployeeController.php
-│   └── AoController.php
+│   ├── DirectoryController.php
+│   └── HierarchyController.php
+├── DirectoryService.php
+├── HierarchyService.php
 ├── EmployeeService.php
 └── AoService.php
 ```
@@ -38,7 +41,7 @@ Isi salah satu parameter `id_peg` atau `nama`. Hasil maksimal 50 data.
 | `kode`, `job_position` | Kode jabatan dan nama jabatan. |
 | `unit_kerja` | `tb_master_jabatan.nama_unit_kerja`. |
 
-## Direktori organisasi untuk KPI
+## Direktori unit kerja untuk KPI
 
 Endpoint unit kerja bersifat read-only dan wajib memakai header `App` serta
 `X-App-Token` dari aplikasi terdaftar. Kode dikembalikan sebagai string.
@@ -131,3 +134,44 @@ Jika `kode_kantor=000`, API mengambil seluruh AO dari kantor `001` sampai
 
 Tabel field response seluruh endpoint SIMPEG tersedia di
 [katalog API](../../../docs/API_REFERENCE.md).
+
+## API KPI: katalog jabatan dan rantai atasan
+
+Kredensial untuk endpoint berikut adalah kredensial server-to-server aplikasi
+terdaftar: header `App` dan `X-App-Token`. Semua endpoint bersifat read-only.
+
+### Katalog master jabatan
+
+`GET /api/simpeg/jabatan?page=1&per_page=100` membaca `tb_master_jabatan`
+langsung, sehingga jabatan kosong juga muncul. Response berisi
+`kode_jabatan`, `nama_jabatan`, `nama_unit_kerja`, `level`, `lingkup`,
+`group_jabatan`, `kuota`, dan `parent_kode_jabatan`. Kode dikirim sebagai
+string. Pagination menerima `page` minimal 1 dan `per_page` 1 sampai 200.
+
+### Penempatan dan rantai atasan per tanggal
+
+`GET /api/simpeg/pegawai/{id_peg}/atasan?as_of=YYYY-MM-DD` memerlukan tanggal
+`as_of`; untuk siklus KPI, gunakan tanggal mulai periode. Penempatan yang
+berlaku memenuhi `tmt_jabatan <= as_of` dan (`sampai_tgl` kosong, `0000-00-00`,
+atau `sampai_tgl >= as_of`). Kedua batas tanggal inklusif. Status pegawai dan
+jabatan saat ini tidak dipakai untuk menyaring penempatan historis.
+
+Response mengandung `pegawai.penempatan_efektif`, `rantai_atasan` dari atasan
+langsung ke atas, dan `updated_at` terakhir dari record penempatan yang
+tercakup. Field penting tiap penempatan meliputi `id_jab`, `id_peg`,
+`kode_jabatan`, `nama_jabatan`, `group_jabatan`, `level`, `kode_unit`,
+`nama_unit`, `kode_kantor_detail`, `kode_cabang`, `nama_kantor`,
+`level_kantor`, `atasan_id_peg`, `tmt_jabatan`, dan `sampai_tgl`. Kode dan ID
+tetap berupa string.
+
+Jika ada lebih dari satu penempatan efektif atau lebih dari satu pemegang
+jabatan atasan pada unit dan tanggal yang sama, API mengembalikan `409` agar
+konflik data diperbaiki, bukan memilih record secara diam-diam. Jabatan kosong
+dilewati dengan melanjutkan traversal ke parent berikutnya. Untuk Kepala
+Cabang (PE), atasan pertama adalah Kepala Kantor Wilayah sesuai pemetaan
+sementara cabang 001-028 yang dijelaskan pada kontrak API. Tera tetap menentukan
+slot P1/P2 dari rantai ini dan menyimpan snapshot untuk tiap siklus.
+
+Error: `404` bila pegawai atau penempatannya tidak ada pada tanggal tersebut,
+`409` bila ada penempatan/pemegang jabatan ganda, `422` bila `as_of` kosong atau
+tidak valid, dan `503` bila data atau pemetaan hirarki SIMPEG tidak tersedia.

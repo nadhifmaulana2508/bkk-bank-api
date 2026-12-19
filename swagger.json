@@ -867,6 +867,181 @@
         }
       }
     },
+    "/api/simpeg/jabatan": {
+      "get": {
+        "summary": "Katalog master jabatan untuk konfigurasi KPI",
+        "description": "Read-only dari tb_master_jabatan dan memuat semua posisi, termasuk yang belum memiliki pegawai. kode_jabatan menjadi kunci stabil konfigurasi indikator. Mendukung pagination; endpoint ini tidak membaca status penempatan pegawai.",
+        "tags": ["SIMPEG"],
+        "security": [
+          {
+            "appTokenAuth": [],
+            "appCode": []
+          }
+        ],
+        "parameters": [
+          { "in": "query", "name": "page", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
+          { "in": "query", "name": "per_page", "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 100 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Katalog jabatan SIMPEG",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 200,
+                  "message": "OK",
+                  "data": [
+                    {
+                      "kode_jabatan": "79",
+                      "nama_jabatan": "Kepala Kantor Wilayah",
+                      "nama_unit_kerja": "Area Kantor Wilayah",
+                      "level": "Kepala Kantor Wilayah",
+                      "lingkup": "KW",
+                      "group_jabatan": "PE",
+                      "kuota": 4,
+                      "parent_kode_jabatan": "4"
+                    }
+                  ],
+                  "meta": { "page": 1, "per_page": 100, "total": 108, "total_pages": 2, "has_more": true, "updated_since": null }
+                }
+              }
+            }
+          },
+          "400": { "description": "Parameter pagination tidak valid" },
+          "401": { "description": "Header App dan X-App-Token wajib diisi" },
+          "403": { "description": "Aplikasi atau token tidak valid / tidak aktif" },
+          "503": { "description": "Data master jabatan SIMPEG sementara tidak tersedia" }
+        }
+      }
+    },
+    "/api/simpeg/pegawai/{id_peg}/atasan": {
+      "get": {
+        "summary": "Penempatan dan rantai atasan efektif untuk siklus KPI",
+        "description": "Mengembalikan penempatan pegawai dan seluruh rantai atasan yang berlaku pada tanggal as_of. Rentang tmt_jabatan sampai sampai_tgl inklusif; tanggal akhir kosong atau 0000-00-00 berarti belum berakhir. Status pegawai/jabatan saat ini tidak dipakai untuk menyaring histori. Jika posisi atasan kosong, rantai dilanjutkan ke parent berikutnya. Untuk Kepala Cabang (PE), atasan pertama diarahkan ke Kepala Kantor Wilayah berdasarkan pemetaan kantor wilayah sementara. Tera harus menyimpan hasil response sebagai snapshot siklus.",
+        "tags": ["SIMPEG"],
+        "security": [
+          {
+            "appTokenAuth": [],
+            "appCode": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id_peg",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$", "example": "102-119" },
+            "description": "ID pegawai dari employee_id pada profil whoami."
+          },
+          {
+            "in": "query",
+            "name": "as_of",
+            "required": true,
+            "schema": { "type": "string", "format": "date", "example": "2026-06-01" },
+            "description": "Tanggal mulai siklus KPI, format YYYY-MM-DD. Wajib; API tidak menggantinya dengan tanggal hari ini."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Penempatan efektif dan rantai atasan",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": 200,
+                  "message": "OK",
+                  "data": {
+                    "as_of": "2026-06-01",
+                    "pegawai": {
+                      "id_peg": "102-119",
+                      "nama": "Pegawai Contoh",
+                      "status_aktif_saat_ini": "1",
+                      "penempatan_efektif": {
+                        "id_jab": "ASG-STAFF-IT-001",
+                        "id_peg": "102-119",
+                        "nama": "Pegawai Contoh",
+                        "status_aktif_saat_ini": "1",
+                        "kode_jabatan": "STAFF-IT",
+                        "nama_jabatan": "Staf TI",
+                        "group_jabatan": "PEGAWAI",
+                        "level": "Staf",
+                        "lingkup": "KP",
+                        "parent_kode_jabatan": "KASUBBID-IT",
+                        "kode_unit": "PUSAT-TI",
+                        "nama_unit": "Kantor Pusat - TI",
+                        "kode_kantor_detail": "000000",
+                        "kode_cabang": "000",
+                        "nama_kantor": "Kantor Pusat",
+                        "level_kantor": "KP",
+                        "atasan_id_peg": "102-120",
+                        "tmt_jabatan": "2026-01-01",
+                        "sampai_tgl": null,
+                        "status_jab_saat_ini": "Aktif"
+                      }
+                    },
+                    "rantai_atasan": [
+                      {
+                        "urutan": 1,
+                        "id_jab": "ASG-KASUBBID-IT-001",
+                        "id_peg": "102-120",
+                        "nama": "Kepala Sub Bidang TI",
+                        "status_aktif_saat_ini": "1",
+                        "kode_jabatan": "KASUBBID-IT",
+                        "nama_jabatan": "Kepala Sub Bidang TI",
+                        "group_jabatan": "PS",
+                        "level": "Kepala Sub Bidang",
+                        "lingkup": "KP",
+                        "parent_kode_jabatan": "KABID-IT",
+                        "kode_unit": "PUSAT-TI",
+                        "nama_unit": "Kantor Pusat - TI",
+                        "kode_kantor_detail": "000000",
+                        "kode_cabang": "000",
+                        "nama_kantor": "Kantor Pusat",
+                        "level_kantor": "KP",
+                        "atasan_id_peg": "102-121",
+                        "tmt_jabatan": "2026-01-01",
+                        "sampai_tgl": null,
+                        "status_jab_saat_ini": "Aktif"
+                      },
+                      {
+                        "urutan": 2,
+                        "id_jab": "ASG-KABID-IT-001",
+                        "id_peg": "102-121",
+                        "nama": "Kepala Bidang TI",
+                        "status_aktif_saat_ini": "1",
+                        "kode_jabatan": "KABID-IT",
+                        "nama_jabatan": "Kepala Bidang TI",
+                        "group_jabatan": "PS",
+                        "level": "Kepala Bidang",
+                        "lingkup": "KP",
+                        "parent_kode_jabatan": "KADIV-IT",
+                        "kode_unit": "PUSAT-TI",
+                        "nama_unit": "Kantor Pusat - TI",
+                        "kode_kantor_detail": "000000",
+                        "kode_cabang": "000",
+                        "nama_kantor": "Kantor Pusat",
+                        "level_kantor": "KP",
+                        "atasan_id_peg": "102-122",
+                        "tmt_jabatan": "2026-01-01",
+                        "sampai_tgl": null,
+                        "status_jab_saat_ini": "Aktif"
+                      }
+                    ],
+                    "updated_at": "2026-06-01T08:00:00+07:00"
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Format id_peg tidak valid" },
+          "401": { "description": "Header App dan X-App-Token wajib diisi" },
+          "403": { "description": "Aplikasi atau token tidak valid / tidak aktif" },
+          "404": { "description": "Pegawai atau penempatan tidak ditemukan pada tanggal as_of" },
+          "409": { "description": "Terdapat lebih dari satu penempatan efektif atau pemegang jabatan pada tanggal dan unit yang sama" },
+          "422": { "description": "Parameter as_of wajib dan harus berupa tanggal valid YYYY-MM-DD" },
+          "503": { "description": "Data SIMPEG atau pemetaan hirarki kantor sementara tidak tersedia" }
+        }
+      }
+    },
     "/amount-call-ph/": {
       "post": {
         "summary": "Ambil Amount Call dan pembayaran terakhir PH secara bulk",

@@ -17,27 +17,10 @@ final class DirectoryService
                 mj.lingkup,
                 mj.group_jabatan,
                 mj.kuota,
-                CAST(mj.parent_kode_jabatan AS CHAR) AS parent_kode_jabatan,
-                CAST(j.id_jab AS CHAR) AS id_jab,
-                j.id_peg,
-                j.unit_kerja AS kode_unit,
-                k.nama_kantor AS nama_unit,
-                j.tmt_jabatan,
-                j.sampai_tgl,
-                j.status_jab,
-                DATE_FORMAT(COALESCE(j.updated_at, j.created_at), \'%Y-%m-%dT%H:%i:%s+07:00\') AS assignment_updated_at
+                CAST(mj.parent_kode_jabatan AS CHAR) AS parent_kode_jabatan
              FROM tb_master_jabatan mj
-             LEFT JOIN tb_jabatan j
-                ON CAST(j.kode_jabatan AS CHAR) = CAST(mj.kode_jabatan AS CHAR)
-                AND LOWER(TRIM(j.status_jab)) = \'aktif\'
-             LEFT JOIN tb_kantor k
-                ON j.unit_kerja = k.kode_kantor_detail
-             ORDER BY mj.kode_jabatan ASC, j.unit_kerja ASC, j.id_jab ASC',
-            "SELECT COUNT(*)
-             FROM tb_master_jabatan mj
-             LEFT JOIN tb_jabatan j
-                ON CAST(j.kode_jabatan AS CHAR) = CAST(mj.kode_jabatan AS CHAR)
-                AND LOWER(TRIM(j.status_jab)) = 'aktif'",
+             ORDER BY mj.kode_jabatan ASC',
+            'SELECT COUNT(*) FROM tb_master_jabatan mj',
             [],
             $page,
             $perPage,

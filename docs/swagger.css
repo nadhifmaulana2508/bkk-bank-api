@@ -92,6 +92,23 @@ code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 
 .docs-main { min-width: 0; }
 .docs-empty-page { display: grid; justify-items: start; min-height: 260px; width: min(760px, 100%); margin: 0 auto; padding: 40px 42px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); }
+.docs-markdown-page { width: min(1180px, 100%); margin: 0 auto; padding: clamp(20px, 4vw, 42px); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); }
+.docs-markdown-content { min-width: 0; color: var(--text); }
+.docs-markdown-content > :first-child { margin-top: 0; }
+.docs-markdown-content h1, .docs-markdown-content h2, .docs-markdown-content h3, .docs-markdown-content h4 { margin: 28px 0 10px; letter-spacing: -.025em; line-height: 1.25; }
+.docs-markdown-content h1 { font-size: clamp(24px, 3vw, 32px); }
+.docs-markdown-content h2 { font-size: 21px; }
+.docs-markdown-content h3 { font-size: 17px; }
+.docs-markdown-content p, .docs-markdown-content li { color: var(--muted-strong); }
+.docs-markdown-content p { margin: 10px 0; }
+.docs-markdown-content ul, .docs-markdown-content ol { display: grid; gap: 7px; padding-left: 24px; }
+.docs-markdown-content code { padding: 2px 5px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface-subtle); color: var(--text); }
+.docs-markdown-table-wrap { max-width: 100%; margin: 18px 0 22px; overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+.docs-markdown-content table { width: 100%; min-width: 760px; border-collapse: collapse; text-align: left; }
+.docs-markdown-content th, .docs-markdown-content td { padding: 11px 13px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.docs-markdown-content th { background: var(--surface-subtle); color: var(--text); font-size: 12px; font-weight: 700; }
+.docs-markdown-content td { color: var(--muted-strong); }
+.docs-markdown-content tr:last-child td { border-bottom: 0; }
 .empty-icon { display: inline-flex; width: 42px; height: 42px; align-items: center; justify-content: center; margin-bottom: 22px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-subtle); color: var(--muted-strong); }
 .empty-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
 .docs-empty-page h2 { margin: 0; font-size: 23px; letter-spacing: -.035em; }

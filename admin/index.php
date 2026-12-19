@@ -179,6 +179,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
                     <?php if ($can('docs.simontok')): ?><a href="<?= htmlspecialchars($docsBaseUrl . '/nora', ENT_QUOTES, 'UTF-8') ?>">API NORA</a><?php endif; ?>
                     <?php if ($can('docs.monbis')): ?><a href="<?= htmlspecialchars($docsBaseUrl . '/monbis', ENT_QUOTES, 'UTF-8') ?>">API Monbis</a><?php endif; ?>
                     <?php if ($can('docs.monbis')): ?><a href="<?= htmlspecialchars($docsBaseUrl . '/visitin', ENT_QUOTES, 'UTF-8') ?>">API Visitin</a><?php endif; ?>
+                    <?php if ($can('docs.global')): ?><a href="<?= htmlspecialchars($docsBaseUrl . '/kpi', ENT_QUOTES, 'UTF-8') ?>">Dokumentasi KPI</a><?php endif; ?>
                     <?php if ($can('docs.global')): ?><a href="<?= htmlspecialchars($docsBaseUrl . '/export', ENT_QUOTES, 'UTF-8') ?>">Unduh semua dokumentasi (.md)</a><?php endif; ?>
                 </div>
             </details><?php endif; ?>

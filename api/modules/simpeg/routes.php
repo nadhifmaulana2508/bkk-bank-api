@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/controllers/AoController.php';
 require_once __DIR__ . '/controllers/EmployeeController.php';
 require_once __DIR__ . '/controllers/DirectoryController.php';
+require_once __DIR__ . '/controllers/HierarchyController.php';
 require_once dirname(__DIR__, 2) . '/global/auth/RequireUserMiddleware.php';
 require_once dirname(__DIR__, 2) . '/global/auth/RequireAppMiddleware.php';
 
@@ -14,6 +15,11 @@ return static function (ApiRouter $router): void {
         [[RequireUserMiddleware::class, 'handle']]
     );
     $router->get('/api/simpeg/pegawai/search', [EmployeeController::class, 'search']);
+    $router->get('/api/simpeg/jabatan', [DirectoryController::class, 'positions']);
+    $router->get(
+        '/api/simpeg/pegawai/{id_peg}/atasan',
+        [HierarchyController::class, 'employeeChain']
+    );
     $router->post(
         '/api/simpeg/pegawai/status',
         [EmployeeController::class, 'updateLoginStatus'],

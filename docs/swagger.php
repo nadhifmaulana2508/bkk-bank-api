@@ -13,16 +13,21 @@ $adminBaseUrl = $adminBaseUrl ?? (rtrim(dirname($docsBaseUrl), '/') . '/admin');
 $docsRoute = web_route_after($docsBaseUrl);
 $routeGroup = strtolower(trim(explode('/', $docsRoute, 2)[0] ?? ''));
 $groupQuery = $_GET['group'] ?? $_SESSION['docs_group'] ?? 'global';
-$group = in_array($routeGroup, ['global', 'simpeg', 'nora', 'simontok', 'monbis', 'visitin'], true)
+$group = in_array($routeGroup, ['global', 'simpeg', 'nora', 'simontok', 'monbis', 'visitin', 'kpi'], true)
     ? $routeGroup
     : (is_string($groupQuery) ? strtolower(trim($groupQuery)) : 'global');
-if (!in_array($group, ['global', 'simpeg', 'nora', 'simontok', 'monbis', 'visitin'], true)) {
+if (!in_array($group, ['global', 'simpeg', 'nora', 'simontok', 'monbis', 'visitin', 'kpi'], true)) {
     $group = 'global';
 }
 if ($group === 'simontok') {
     $group = 'nora';
 }
-$docsPermissionGroup = $group === 'simpeg' ? 'global' : ($group === 'nora' ? 'simontok' : ($group === 'visitin' ? 'monbis' : $group));
+$docsPermissionGroup = match ($group) {
+    'simpeg', 'kpi' => 'global',
+    'nora', 'simontok' => 'simontok',
+    'visitin' => 'monbis',
+    default => $group,
+};
 
 if (!AdminSession::isAuthenticated()) {
     header('Location: ' . $adminBaseUrl . '/registry');
@@ -35,6 +40,7 @@ if (!AdminSession::hasPermission('docs.' . $docsPermissionGroup)) {
 }
 
 $_SESSION['docs_group'] = $group;
+$isIndicatorDoc = $group === 'kpi';
 $groupMeta = [
     'global' => [
         'label' => 'API Global',
@@ -56,8 +62,20 @@ $groupMeta = [
         'label' => 'API Visitin',
         'description' => 'Endpoint Amount Call, rekap PH, dan Collection debitur untuk integrasi Visitin.',
     ],
+    'kpi' => [
+        'label' => 'Dokumentasi Indikator KPI',
+        'description' => 'Rancangan definisi dan rumus RR, realisasi, laba, beban, dan BOPO. Definisi final masih perlu dikonfirmasi.',
+    ],
 ][$group];
 $hasDocs = in_array($group, ['global', 'simpeg', 'nora', 'visitin'], true);
+$kpiDocHtml = '';
+if ($isIndicatorDoc) {
+    require_once __DIR__ . '/markdown-renderer.php';
+    $kpiMarkdown = @file_get_contents(__DIR__ . '/KPI_INDIKATOR.md');
+    $kpiDocHtml = is_string($kpiMarkdown)
+        ? docs_render_markdown($kpiMarkdown)
+        : '<p>Dokumen indikator KPI belum dapat dimuat.</p>';
+}
 $docsDefaultApp = $group === 'global' ? 'monbis' : $group;
 $swaggerCssVersion = (string) (@filemtime(__DIR__ . '/swagger.css') ?: 1);
 $swaggerJsVersion = (string) (@filemtime(__DIR__ . '/swagger-init.js') ?: 1);
@@ -72,6 +90,7 @@ $docsNavIcon = static fn(string $name): string => match ($name) {
     'simpeg' => '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>',
     'nora' => '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>',
     'monbis' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12M2 20h20M9 10v2M15 10v2M9 15v2M15 15v2"/></svg>',
+    'kpi' => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h17M8 15l3-4 3 2 5-7"/><circle cx="19" cy="6" r="1"/></svg>',
     default => '',
 };
 
@@ -123,6 +142,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
             <?php if (AdminSession::hasPermission('docs.simontok')): ?><a class="<?= $group === 'nora' ? 'is-current' : '' ?>" aria-label="NORA" title="NORA" href="<?= htmlspecialchars($docsBaseUrl . '/nora', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'nora' ? 'aria-current="page"' : '' ?>><span class="docs-nav-icon" aria-hidden="true"><?= $docsNavIcon('nora') ?></span><span class="docs-nav-label">NORA</span></a><?php endif; ?>
             <?php if (AdminSession::hasPermission('docs.monbis')): ?><a class="<?= $group === 'monbis' ? 'is-current' : '' ?>" aria-label="Monbis" title="Monbis" href="<?= htmlspecialchars($docsBaseUrl . '/monbis', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'monbis' ? 'aria-current="page"' : '' ?>><span class="docs-nav-icon" aria-hidden="true"><?= $docsNavIcon('monbis') ?></span><span class="docs-nav-label">Monbis</span></a><?php endif; ?>
             <?php if (AdminSession::hasPermission('docs.monbis')): ?><a class="<?= $group === 'visitin' ? 'is-current' : '' ?>" aria-label="Visitin" title="Visitin" href="<?= htmlspecialchars($docsBaseUrl . '/visitin', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'visitin' ? 'aria-current="page"' : '' ?>><span class="docs-nav-icon" aria-hidden="true"><?= $docsNavIcon('monbis') ?></span><span class="docs-nav-label">Visitin</span></a><?php endif; ?>
+            <?php if (AdminSession::hasPermission('docs.global')): ?><a class="<?= $group === 'kpi' ? 'is-current' : '' ?>" aria-label="KPI" title="KPI" href="<?= htmlspecialchars($docsBaseUrl . '/kpi', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'kpi' ? 'aria-current="page"' : '' ?>><span class="docs-nav-icon" aria-hidden="true"><?= $docsNavIcon('kpi') ?></span><span class="docs-nav-label">KPI</span></a><?php endif; ?>
         </div>
     </nav>
 </aside>
@@ -161,10 +181,15 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
         <div>
             <p class="docs-kicker">SSO / <?= htmlspecialchars(ucfirst($group), ENT_QUOTES, 'UTF-8') ?></p>
             <h1><?= htmlspecialchars($groupMeta['label'], ENT_QUOTES, 'UTF-8') ?></h1>
-            <p class="docs-lede"><?= htmlspecialchars($groupMeta['description'], ENT_QUOTES, 'UTF-8') ?> Jalankan request untuk melihat response JSON atau tabel, waktu total, serta saran performa dalam ms.</p>
+            <p class="docs-lede"><?= htmlspecialchars($groupMeta['description'], ENT_QUOTES, 'UTF-8') ?><?= $isIndicatorDoc ? '' : ' Jalankan request untuk melihat response JSON atau tabel, waktu total, serta saran performa dalam ms.' ?></p>
             <div class="docs-hero-meta">
-                <span class="docs-chip" data-endpoint-count>Memuat endpoint...</span>
-                <span class="docs-meta-text">Session admin dipakai bersama Control Plane</span>
+                <?php if ($isIndicatorDoc): ?>
+                    <span class="docs-chip">Dokumen rancangan</span>
+                    <span class="docs-meta-text">Definisi indikator belum disahkan untuk implementasi.</span>
+                <?php else: ?>
+                    <span class="docs-chip" data-endpoint-count>Memuat endpoint...</span>
+                    <span class="docs-meta-text">Session admin dipakai bersama Control Plane</span>
+                <?php endif; ?>
             </div>
             <nav class="docs-group-tabs" aria-label="Kelompok dokumentasi">
                 <?php if (AdminSession::hasPermission('docs.global')): ?><a class="<?= $group === 'global' ? 'is-active' : '' ?>" href="<?= htmlspecialchars($docsBaseUrl . '/global', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'global' ? 'aria-current="page"' : '' ?>>Global</a><?php endif; ?>
@@ -172,6 +197,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
                 <?php if (AdminSession::hasPermission('docs.simontok')): ?><a class="<?= $group === 'nora' ? 'is-active' : '' ?>" href="<?= htmlspecialchars($docsBaseUrl . '/nora', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'nora' ? 'aria-current="page"' : '' ?>>NORA</a><?php endif; ?>
                 <?php if (AdminSession::hasPermission('docs.monbis')): ?><a class="<?= $group === 'monbis' ? 'is-active' : '' ?>" href="<?= htmlspecialchars($docsBaseUrl . '/monbis', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'monbis' ? 'aria-current="page"' : '' ?>>Monbis</a><?php endif; ?>
                 <?php if (AdminSession::hasPermission('docs.monbis')): ?><a class="<?= $group === 'visitin' ? 'is-active' : '' ?>" href="<?= htmlspecialchars($docsBaseUrl . '/visitin', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'visitin' ? 'aria-current="page"' : '' ?>>Visitin</a><?php endif; ?>
+                <?php if (AdminSession::hasPermission('docs.global')): ?><a class="<?= $group === 'kpi' ? 'is-active' : '' ?>" href="<?= htmlspecialchars($docsBaseUrl . '/kpi', ENT_QUOTES, 'UTF-8') ?>" <?= $group === 'kpi' ? 'aria-current="page"' : '' ?>>KPI</a><?php endif; ?>
             </nav>
         </div>
         <?php if ($group === 'global'): ?><div class="docs-target-card">
@@ -181,7 +207,11 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
         </div><?php endif; ?>
     </section>
 
-    <?php if (!$hasDocs): ?>
+    <?php if ($isIndicatorDoc): ?>
+    <main class="docs-markdown-page" aria-label="Dokumentasi indikator KPI">
+        <article class="docs-markdown-content"><?= $kpiDocHtml ?></article>
+    </main>
+    <?php elseif (!$hasDocs): ?>
     <main class="docs-empty-page">
         <div class="empty-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h5M10 13h5M10 17h5"/></svg>
